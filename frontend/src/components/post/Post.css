@@ -1,0 +1,140 @@
+.post {
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(99, 102, 241, 0.07);
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  overflow: hidden;
+  margin-bottom: 16px;
+  transition: box-shadow 0.2s ease;
+}
+
+.post:hover {
+  box-shadow: 0 4px 20px rgba(99, 102, 241, 0.12);
+}
+
+.postWrapper {
+  padding: 16px;
+}
+
+/* Top */
+.postTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.postTopLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.postTopRight {
+  color: #9ca3af;
+  cursor: pointer;
+  transition: color 0.2s;
+  display: flex;
+  align-items: center;
+}
+
+.postTopRight:hover {
+  color: #6366f1;
+}
+
+.postProfileImg {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid #e0e7ff;
+  background: linear-gradient(135deg, #ede9fe, #e0e7ff);
+}
+
+.postUsername {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.postDate {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+/* Center */
+.postCenter {
+  margin-bottom: 14px;
+}
+
+.postText {
+  display: block;
+  font-size: 14px;
+  color: #374151;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+.postImg {
+  width: 100%;
+  border-radius: 12px;
+  object-fit: cover;
+  max-height: 400px;
+  display: block;
+  border: 1px solid rgba(99, 102, 241, 0.06);
+  transition: transform 0.2s ease;
+}
+
+.postImg:hover {
+  transform: scale(1.01);
+}
+
+/* Bottom */
+.postBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid #f3f4f6;
+}
+
+.postBottomLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.likeIcon {
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  display: block;
+  object-fit: contain;
+  transition: transform 0.2s ease;
+}
+
+.likeIcon:hover {
+  transform: scale(1.2);
+}
+
+.postLikeCounter {
+  font-size: 13px;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.postBottomRight {
+  cursor: pointer;
+}
+
+.postCommentText {
+  font-size: 13px;
+  color: #6b7280;
+  font-weight: 500;
+  transition: color 0.2s;
+}
+
+.postCommentText:hover {
+  color: #6366f1;
+}
