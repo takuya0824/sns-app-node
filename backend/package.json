@@ -1,0 +1,28 @@
+{
+  "name": "sns-app",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "dev": "nodemon server.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node db/migrate.js",
+    "db:seed": "node db/seed.js"
+  },
+  "author": "takuya",
+  "license": "MIT",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1179.0",
+    "@aws-sdk/s3-presigned-post": "^3.1179.0",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.4.2",
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.2.1",
+    "helmet": "^8.2.0",
+    "nodemon": "^3.1.14",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11"
+  }
+}
