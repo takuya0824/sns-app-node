@@ -1,0 +1,25 @@
+.comingSoonContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: calc(100vh - 64px);
+  gap: 12px;
+  color: #6b7280;
+}
+
+.comingSoonIcon {
+  font-size: 48px;
+}
+
+.comingSoonTitle {
+  font-size: 22px;
+  font-weight: 800;
+  color: #111827;
+}
+
+.comingSoonText {
+  font-size: 14px;
+  color: #9ca3af;
+}

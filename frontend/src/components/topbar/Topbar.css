@@ -1,0 +1,189 @@
+.topbarContainer {
+  height: 64px;
+  width: 100%;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 999;
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.08),
+    0 4px 16px rgba(99, 102, 241, 0.06);
+  padding: 0 20px;
+  gap: 16px;
+}
+
+/* Logo */
+.topbarLeft {
+  flex: 3;
+  display: flex;
+  align-items: center;
+}
+
+.topbarLogo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.topbarLogoIcon {
+  width: 38px;
+  height: 38px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+}
+
+.topbarLogoText {
+  font-size: 20px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: -0.5px;
+}
+
+/* Search */
+.topbarCenter {
+  flex: 5;
+}
+
+.searchbar {
+  width: 100%;
+  height: 38px;
+  background: #f3f4f6;
+  border: 1.5px solid transparent;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  transition: all 0.25s ease;
+}
+
+.searchbar:focus-within {
+  background: #ffffff;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.searchIcon {
+  font-size: 18px !important;
+  color: #9ca3af;
+  margin-right: 8px;
+  transition: color 0.25s;
+}
+
+.searchbar:focus-within .searchIcon {
+  color: #6366f1;
+}
+
+.searchInput {
+  border: none;
+  outline: none;
+  width: 100%;
+  font-size: 14px;
+  background: transparent;
+  color: #111827;
+}
+
+.searchInput::placeholder {
+  color: #9ca3af;
+}
+
+/* Right */
+.topbarRight {
+  flex: 4;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.topbarIconItem {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #f3f4f6;
+  border: 1.5px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.topbarIconItem:hover {
+  background: #ede9fe;
+  border-color: #c4b5fd;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
+}
+
+.topbarIcon {
+  font-size: 20px !important;
+  color: #6b7280;
+  transition: color 0.2s;
+}
+
+.topbarIconItem:hover .topbarIcon {
+  color: #6366f1;
+}
+
+.topbarIconBadge {
+  width: 16px;
+  height: 16px;
+  background: linear-gradient(135deg, #f43f5e, #e11d48);
+  border-radius: 50%;
+  color: white;
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(244, 63, 94, 0.4);
+}
+
+/* Avatar */
+.topbarAvatarWrapper {
+  position: relative;
+  cursor: pointer;
+  margin-left: 4px;
+}
+
+.topbarAvatarWrapper::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  z-index: 0;
+}
+
+.topbarImg {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  position: relative;
+  z-index: 1;
+  display: block;
+  border: 2px solid #ffffff;
+  transition: transform 0.2s ease;
+}
+
+.topbarAvatarWrapper:hover .topbarImg {
+  transform: scale(1.08);
+}

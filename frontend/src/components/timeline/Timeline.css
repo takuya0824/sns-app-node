@@ -1,0 +1,9 @@
+.timeline {
+  flex: 5;
+  min-height: calc(100vh - 64px);
+  padding: 20px;
+}
+
+.timelineWrapper {
+  padding: 10px;
+}

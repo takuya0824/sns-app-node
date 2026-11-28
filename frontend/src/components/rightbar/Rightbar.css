@@ -1,0 +1,225 @@
+.rightbar {
+  flex: 3;
+  min-height: calc(100vh - 64px);
+  background: #ffffff;
+  border-left: 1px solid rgba(99, 102, 241, 0.08);
+  box-shadow: -2px 0 12px rgba(99, 102, 241, 0.04);
+  position: sticky;
+  top: 64px;
+  align-self: flex-start;
+}
+
+.rightbarWrapper {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Event banner */
+.eventContainer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  background: linear-gradient(135deg, #ede9fe, #e0e7ff);
+  border-radius: 14px;
+  border: 1px solid rgba(99, 102, 241, 0.15);
+}
+
+.starImg {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.eventText {
+  font-size: 13px;
+  color: #4338ca;
+  line-height: 1.5;
+}
+
+.eventText b {
+  color: #6366f1;
+}
+
+/* Event image */
+.eventImg {
+  width: 100%;
+  border-radius: 14px;
+  object-fit: cover;
+  max-height: 160px;
+  display: block;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.12);
+  border: 1px solid rgba(99, 102, 241, 0.08);
+}
+
+/* Section title */
+.rightbarTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Friend list */
+.rightbarFriendList {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.rightbarFriend {
+  display: flex;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.rightbarFriend:hover {
+  background: #f3f4f6;
+}
+
+.rightbarProfileImgContainer {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.rightbarProfileImgContainer img,
+.rightbarProfileImg {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #e0e7ff;
+  background: linear-gradient(135deg, #ede9fe, #e0e7ff);
+  display: block;
+}
+
+.rightbarOnline {
+  width: 10px;
+  height: 10px;
+  background: #22c55e;
+  border-radius: 50%;
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.5);
+}
+
+.rightbarUsername {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+}
+
+/* Promotion */
+.promotionTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.rightbarPromotionImg {
+  width: 100%;
+  border-radius: 12px;
+  object-fit: cover;
+  max-height: 120px;
+  display: block;
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.08);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+  cursor: pointer;
+}
+
+.rightbarPromotionImg:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.15);
+}
+
+.promotionName {
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  margin-top: -12px;
+}
+
+/* Profile Rightbar */
+.rightbarInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rightbarInfoItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #f9fafb;
+  border-radius: 12px;
+  border: 1px solid rgba(99, 102, 241, 0.08);
+}
+
+.rightbarInfoKey {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.rightbarInfoValue {
+  font-size: 13px;
+  color: #111827;
+}
+
+/* Followings grid */
+.rightbarFollowings {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.rightbarFollowing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.rightbarFollowing:hover {
+  background: #f3f4f6;
+}
+
+.rightbarFollowingImg {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #e0e7ff;
+  background: linear-gradient(135deg, #ede9fe, #e0e7ff);
+  transition: transform 0.2s ease;
+}
+
+.rightbarFollowing:hover .rightbarFollowingImg {
+  transform: scale(1.05);
+}
+
+.rightbarFollowingName {
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+  text-align: center;
+}

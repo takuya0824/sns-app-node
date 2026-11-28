@@ -1,0 +1,10 @@
+.bookmarksContainer {
+  display: flex;
+  min-height: calc(100vh - 64px);
+  background-color: #f3f4f6;
+}
+
+.bookmarksWrapper {
+  flex: 9;
+  padding: 32px;
+}
