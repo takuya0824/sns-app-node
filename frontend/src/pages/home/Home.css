@@ -1,0 +1,5 @@
+.homeContainer {
+  display: flex;
+  min-height: calc(100vh - 64px);
+  background-color: #f3f4f6;
+}

@@ -1,0 +1,102 @@
+.sidebar {
+  flex: 2;
+  min-height: calc(100vh - 64px);
+  background: #ffffff;
+  border-right: 1px solid rgba(99, 102, 241, 0.08);
+  box-shadow: 2px 0 12px rgba(99, 102, 241, 0.04);
+  position: sticky;
+  top: 64px;
+  flex-shrink: 0;
+}
+
+.sidebarWrapper {
+  padding: 16px 12px;
+}
+
+/* Nav list */
+.sidebarList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebarListItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #6b7280;
+}
+
+.sidebarListItem:hover {
+  background: #ede9fe;
+  color: #6366f1;
+}
+
+.sidebarListItem.active {
+  background: linear-gradient(135deg, #ede9fe, #e0e7ff);
+  color: #6366f1;
+}
+
+.sidebarIcon {
+  font-size: 22px !important;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.sidebarListItem:hover .sidebarIcon {
+  transform: scale(1.1);
+}
+
+.sidebarListItemText {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* Divider */
+.sidebarHr {
+  border: none;
+  border-top: 1px solid #f3f4f6;
+  margin: 16px 4px;
+}
+
+/* Friend list */
+.sidebarFriendList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebarFriend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.sidebarFriend:hover {
+  background: #f3f4f6;
+}
+
+.sidebarFriend img {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #e0e7ff;
+  background: linear-gradient(135deg, #ede9fe, #e0e7ff);
+}
+
+.sidebarFriendName {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+}

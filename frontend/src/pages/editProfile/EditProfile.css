@@ -1,0 +1,170 @@
+.editProfileContainer {
+  display: flex;
+  min-height: calc(100vh - 64px);
+  background-color: #f3f4f6;
+}
+
+.editProfileWrapper {
+  flex: 9;
+  padding: 32px;
+}
+
+.editProfileTitle {
+  font-size: 22px;
+  font-weight: 800;
+  color: #111827;
+  margin-bottom: 24px;
+}
+
+/* Cover + Avatar */
+.editProfileCoverSection {
+  position: relative;
+  margin-bottom: 64px;
+}
+
+.editProfileCoverLabel {
+  display: block;
+  position: relative;
+  cursor: pointer;
+  border-radius: 12px;
+  overflow: hidden;
+  height: 180px;
+}
+
+.editProfileCoverPreview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.editProfileImageOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.editProfileCoverLabel:hover .editProfileImageOverlay {
+  opacity: 1;
+}
+
+.editProfileAvatarLabel {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: -48px;
+  width: 96px;
+  height: 96px;
+  cursor: pointer;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 4px solid #fff;
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.2);
+}
+
+.editProfileAvatarPreview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.editProfileAvatarOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.editProfileAvatarLabel:hover .editProfileAvatarOverlay {
+  opacity: 1;
+}
+
+/* Fields */
+.editProfileFields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.editProfileField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editProfileLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.editProfileInput {
+  padding: 10px 14px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #111827;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.editProfileInput:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+/* Buttons */
+.editProfileButtons {
+  display: flex;
+  gap: 12px;
+}
+
+.editProfileSaveButton {
+  padding: 10px 28px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff;
+  border: none;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+.editProfileSaveButton:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.editProfileCancelButton {
+  padding: 10px 28px;
+  background: #f3f4f6;
+  color: #374151;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.editProfileCancelButton:hover {
+  background: #e5e7eb;
+}

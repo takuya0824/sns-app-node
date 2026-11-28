@@ -1,0 +1,39 @@
+# ローカル開発用の PostgreSQL と S3（LocalStack）
+# 本番は PostgreSQL のマネージドサービスと AWS S3 + CloudFront を使い、アプリのコードは同じ。違いは .env の接続先だけ
+#   PostgreSQL: postgresql://sns:sns@localhost:5433/sns_app（データは volume に残る。ローカル開発用の値） secret-scan:allow
+#   S3: http://localhost:4566（画像は http://localhost:4566/sns-app-images/<キー>）
+# 無料版の LocalStack はデータを保存しないので、止めるとアップロードした画像は消える
+# 起動のたびに infra/localstack/init-s3.sh がバケットを作り、backend/seed/s3 の初期データの画像を入れ直す
+name: sns-app-mern
+
+services:
+  db:
+    image: postgres:17
+    ports:
+      - "5433:5432" # ホストの 5432 は Mac の PostgreSQL が使っているので 5433 にする
+    environment:
+      POSTGRES_USER: sns
+      POSTGRES_PASSWORD: sns
+      POSTGRES_DB: sns_app
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sns -d sns_app"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  localstack:
+    image: localstack/localstack:4.14
+    ports:
+      - "4566:4566"
+    environment:
+      SERVICES: s3
+      AWS_DEFAULT_REGION: ap-northeast-1
+    volumes:
+      - ./infra/localstack/init-s3.sh:/etc/localstack/init/ready.d/init-s3.sh:ro
+      - ./infra/s3-cors.json:/opt/sns-app/s3-cors.json:ro
+      - ./backend/seed/s3:/opt/sns-app/seed-s3:ro
+
+volumes:
+  db-data:
