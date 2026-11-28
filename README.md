@@ -1,0 +1,240 @@
+# sns-app
+
+ユーザー登録・ログイン、画像つきの投稿、いいね、フォローができる SNS アプリ。
+
+## 主な機能
+
+- メールアドレスとパスワードでのユーザー登録・ログイン（Cookie のセッション）
+- テキストと画像（JPEG / PNG、5MB まで）の投稿
+- 投稿へのいいね・いいねの解除
+- ユーザーのフォロー・フォロー解除
+- 自分とフォロー中のユーザーの投稿を新しい順に並べたタイムライン
+- プロフィール（ユーザー名・自己紹介・出身・プロフィール画像・カバー画像）の編集
+
+## 技術スタック
+
+| レイヤー | 技術 | バージョン |
+|---|---|---|
+| フロントエンド | React + react-router-dom（Create React App）、MUI アイコン、styled-components | React 19.2 / react-router-dom 7.16 / react-scripts 5.0 |
+| バックエンド | Node.js / Express | Express 5.2 |
+| データベース | PostgreSQL（Drizzle ORM + pg） | PostgreSQL 17 / drizzle-orm 0.45 |
+| 認証 | Cookie のセッション（DB に保存）、パスワードは scrypt でハッシュ化 | - |
+| 画像ストレージ | Amazon S3（ローカルは LocalStack）、署名付き POST でブラウザから直接アップロード | LocalStack 4.14 |
+| ホスティング | CloudFront（画面・API・画像をパスで振り分け）+ S3 | - |
+| コンテナ | ECS Fargate + ALB + ECR | Node.js 22 |
+| データベース（本番） | Amazon RDS for PostgreSQL | 17 |
+| IaC | Terraform | Terraform 1.12 / AWS プロバイダー 6.74 |
+| ローカル開発 | Docker Compose（PostgreSQL・LocalStack） | - |
+
+## ディレクトリ構成
+
+```
+sns-app/
+├── frontend/                  # React の画面（CRA）
+│   ├── src/
+│   │   ├── pages/             # 画面（ホーム・プロフィール・ログインなど）
+│   │   ├── components/        # 画面の部品（タイムライン・投稿・サイドバーなど）
+│   │   ├── state/             # ログイン状態（AuthContext）
+│   │   ├── assets/            # UI の画像（アイコン・プロモーションなど）
+│   │   ├── imageUrl.js        # ユーザーの画像の URL を作る
+│   │   └── uploadImage.js     # 画像を S3 に直接アップロードする
+│   └── .env.example           # フロントの環境変数サンプル
+├── backend/                   # Express の API
+│   ├── server.js              # 入口（ルーターとミドルウェアの割り当て）
+│   ├── routes/                # API（auth・users・posts・upload）
+│   ├── db/
+│   │   ├── schema.js          # テーブル定義
+│   │   ├── migrations/        # マイグレーションの SQL
+│   │   └── seed.js            # ローカル用の初期データ
+│   ├── lib/                   # S3・セッション・パスワードのハッシュ化
+│   ├── seed/s3/               # 初期データの画像（S3 と同じキーで配置）
+│   ├── drizzle.config.js      # drizzle-kit の設定
+│   ├── Dockerfile             # 本番（ECS）用のイメージ
+│   └── .env.example           # バックエンドの環境変数サンプル
+├── infra/
+│   ├── terraform/             # 本番の AWS 環境（Terraform）
+│   │   ├── network.tf         # VPC・サブネット・セキュリティグループ
+│   │   ├── backend.tf         # ECR・ALB・ECS・IAM
+│   │   ├── database.tf        # RDS・DB のパスワード（Secrets Manager）
+│   │   ├── storage.tf         # S3（フロント用・ユーザーの画像用）
+│   │   ├── cdn.tf             # CloudFront（パスごとの振り分け）
+│   │   └── functions/         # CloudFront Functions
+│   ├── s3-cors.json           # ローカル（LocalStack）の S3 の CORS 設定
+│   └── localstack/init-s3.sh  # LocalStack の起動時にバケットと初期画像を用意する
+└── docker-compose.yml         # ローカル開発用の PostgreSQL と LocalStack
+```
+
+## 必要な環境
+
+| ツール | バージョン |
+|---|---|
+| Node.js | 22 以上 |
+| Docker / Docker Compose | Compose v2 |
+| Terraform（本番のデプロイ） | 1.12 以上 |
+| AWS CLI（本番のデプロイ） | v2 |
+
+## セットアップ手順
+
+### 1. ローカル開発
+
+PostgreSQL と LocalStack（S3 の代わり）を起動する。LocalStack は起動時にバケットを作り、初期データの画像を入れる。
+
+```bash
+docker compose up -d
+```
+
+バックエンドを用意して起動する。初回はマイグレーションと初期データの投入を行う。
+
+```bash
+cd backend
+npm install
+cp .env.example .env
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+別のターミナルでフロントエンドを起動する。
+
+```bash
+cd frontend
+npm install
+cp .env.example .env
+npm start
+```
+
+http://localhost:3000 を開き、初期データのユーザー（`shincode@example.com` / `password123`）でログインする。
+
+| サービス | URL |
+|---|---|
+| フロントエンド | http://localhost:3000 |
+| バックエンド API | http://localhost:5000（フロントの開発サーバーが `/auth`・`/users`・`/posts`・`/upload` を転送する） |
+| DB（PostgreSQL） | localhost:5433（sns / sns、DB 名 `sns_app`） |
+| S3（LocalStack） | http://localhost:4566（バケット `sns-app-images`） |
+
+LocalStack はデータを保存しないので、コンテナを止めるとアップロードした画像は消える。初期データの画像は起動のたびに入り直す。
+
+#### 環境変数
+
+バックエンド（`backend/.env`）
+
+| 変数名 | 説明 | 例 |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL の接続先 | `postgresql://sns:sns@localhost:5433/sns_app` |
+| `AWS_REGION` | S3 のリージョン | `ap-northeast-1` |
+| `S3_BUCKET` | ユーザーの画像を保存するバケット | `sns-app-images` |
+| `S3_ENDPOINT` | S3 の接続先。LocalStack を使うときだけ設定する | `http://localhost:4566` |
+| `AWS_ACCESS_KEY_ID` | S3 のアクセスキー。LocalStack を使うときだけ設定する | `test` |
+| `AWS_SECRET_ACCESS_KEY` | S3 のシークレットキー。LocalStack を使うときだけ設定する | `test` |
+| `APP_ORIGIN` | 書き込みのリクエストを許可する送信元（カンマ区切り、CSRF 対策） | `http://localhost:3000,http://localhost:5000` |
+
+フロントエンド（`frontend/.env`）
+
+| 変数名 | 説明 | 例 |
+|---|---|---|
+| `REACT_APP_MEDIA_URL` | ユーザーの画像を配信する URL（末尾の `/` は付けない） | `http://localhost:4566/sns-app-images` |
+
+#### DB のスキーマを変えるとき
+
+`backend/db/schema.js` を変えたら、マイグレーションを作って当てる。
+
+```bash
+cd backend
+npm run db:generate
+npm run db:migrate
+```
+
+### 2. インフラのデプロイ（Terraform）
+
+AWS の認証情報を設定したうえで、`infra/terraform/` で実行する。リージョンは `ap-northeast-1`。独自ドメインは使わず、CloudFront のドメイン（`https://xxxx.cloudfront.net`）で公開する。
+
+ECS のタスクはイメージがないと起動できないので、先に ECR だけ作り、イメージを push してから全体を作る。
+
+```bash
+cd infra/terraform
+terraform init
+
+# 1. ECR だけ作る
+terraform apply -target=aws_ecr_repository.backend
+
+# 2. バックエンドのイメージを push する（下の「3. バックエンドのビルド & デプロイ」の docker の手順）
+
+# 3. 全体を作る（CloudFront と RDS の作成に 10〜15 分ほどかかる）
+terraform apply
+```
+
+state（`terraform.tfstate`）はローカルに置く。DB のパスワードが入るので git に入れない。
+
+### 3. バックエンドのビルド & デプロイ
+
+ECS のタスクは x86_64 で動くので、`linux/amd64` でビルドする。タスクは起動のたびに、まだ当てていないマイグレーションを当ててからサーバーを起動する。
+
+```bash
+ECR_URL=$(terraform -chdir=infra/terraform output -raw ecr_repository_url)
+aws ecr get-login-password --region ap-northeast-1 | docker login --username AWS --password-stdin "${ECR_URL%%/*}"
+
+docker build --platform linux/amd64 -t "${ECR_URL}:latest" backend
+docker push "${ECR_URL}:latest"
+
+# 新しいイメージでタスクを入れ替える（初回の terraform apply 前は不要）
+aws ecs update-service --region ap-northeast-1 \
+  --cluster "$(terraform -chdir=infra/terraform output -raw ecs_cluster)" \
+  --service "$(terraform -chdir=infra/terraform output -raw ecs_service)" \
+  --force-new-deployment
+```
+
+### 4. フロントエンドのビルド & デプロイ
+
+`REACT_APP_MEDIA_URL` はビルドの時点で埋め込まれるので、本番の値を渡してビルドする。
+
+```bash
+cd frontend
+REACT_APP_MEDIA_URL=$(terraform -chdir=../infra/terraform output -raw media_url) npm run build
+
+aws s3 sync build/ "s3://$(terraform -chdir=../infra/terraform output -raw frontend_bucket)" --delete
+aws cloudfront create-invalidation \
+  --distribution-id "$(terraform -chdir=../infra/terraform output -raw cloudfront_distribution_id)" \
+  --paths "/*"
+```
+
+### 動作確認
+
+```bash
+curl "$(terraform -chdir=infra/terraform output -raw app_url)/health"
+# → "ok"
+```
+
+`terraform output -raw app_url` の URL をブラウザで開き、新規登録してログインする（本番には初期データを入れない）。
+
+### 環境の削除
+
+`terraform destroy` は、中身が残っている S3 のバケットと ECR のリポジトリを消せずに止まる。先にそれらを空にしてから消す。**ユーザーが投稿した画像も消え、元に戻せない。**
+
+```bash
+cd infra/terraform
+
+# 1. フロントのバケットと画像のバケットを空にする（画像のバケットはバージョニングが有効なので、前の版も消す）
+for BUCKET in "$(terraform output -raw frontend_bucket)" "$(terraform output -raw media_bucket)"; do
+  aws s3api list-object-versions --bucket "$BUCKET" \
+    --query '{Objects: [Versions[].{Key:Key,VersionId:VersionId}, DeleteMarkers[].{Key:Key,VersionId:VersionId}][], Quiet: `true`}' \
+    --output json > /tmp/delete.json
+  # バケットがすでに空だと delete-objects がエラーになることがある。そのときは飛ばしてよい
+  aws s3api delete-objects --bucket "$BUCKET" --delete file:///tmp/delete.json
+done
+
+# 2. ECR のイメージを消す
+aws ecr batch-delete-image --region ap-northeast-1 --repository-name sns-app-backend \
+  --image-ids "$(aws ecr list-images --region ap-northeast-1 --repository-name sns-app-backend --query 'imageIds' --output json)"
+
+# 3. 全部消す（CloudFront と RDS の削除に 15〜20 分ほどかかる）
+terraform destroy
+```
+
+RDS は、消すときに最後のスナップショット `sns-app-final` を残す（`database.tf` の `final_snapshot_identifier`）。DB のデータはそこから戻せる。スナップショットには保存料がかかる。
+
+- **スナップショットも消すとき**: `aws rds delete-db-snapshot --region ap-northeast-1 --db-snapshot-identifier sns-app-final`
+- **もう一度構築して消すとき**: 同じ名前のスナップショットが残っていると、次の `terraform destroy` が失敗する。その前に消すか、別の名前にしておく。
+
+## ライセンス
+
+MIT License。詳細は [LICENSE](./LICENSE) を参照。
