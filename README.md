@@ -26,6 +26,10 @@
 | IaC | Terraform | Terraform 1.12 / AWS プロバイダー 6.74 |
 | ローカル開発 | Docker Compose（PostgreSQL・LocalStack） | - |
 
+## アーキテクチャ構成図
+
+![アーキテクチャ構成図](./docs/images/architecture.png)
+
 ## ディレクトリ構成
 
 ```
@@ -61,6 +65,7 @@ sns-app/
 │   │   └── functions/         # CloudFront Functions
 │   ├── s3-cors.json           # ローカル（LocalStack）の S3 の CORS 設定
 │   └── localstack/init-s3.sh  # LocalStack の起動時にバケットと初期画像を用意する
+├── docs/images/               # README の画像（アーキテクチャ構成図）
 └── docker-compose.yml         # ローカル開発用の PostgreSQL と LocalStack
 ```
 
