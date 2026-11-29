@@ -1,4 +1,4 @@
-# sns-app
+# sns-app-node
 
 ユーザー登録・ログイン、画像つきの投稿、いいね、フォローができる SNS アプリ。
 
@@ -33,7 +33,7 @@
 ## ディレクトリ構成
 
 ```
-sns-app/
+sns-app-node/
 ├── frontend/                  # React の画面（CRA）
 │   ├── src/
 │   │   ├── pages/             # 画面（ホーム・プロフィール・ログインなど）
@@ -115,7 +115,7 @@ http://localhost:3000 を開き、初期データのユーザー（`shincode@exa
 | フロントエンド | http://localhost:3000 |
 | バックエンド API | http://localhost:5000（フロントの開発サーバーが `/auth`・`/users`・`/posts`・`/upload` を転送する） |
 | DB（PostgreSQL） | localhost:5433（sns / sns、DB 名 `sns_app`） |
-| S3（LocalStack） | http://localhost:4566（バケット `sns-app-images`） |
+| S3（LocalStack） | http://localhost:4566（バケット `sns-app-node-images`） |
 
 LocalStack はデータを保存しないので、コンテナを止めるとアップロードした画像は消える。初期データの画像は起動のたびに入り直す。
 
@@ -127,7 +127,7 @@ LocalStack はデータを保存しないので、コンテナを止めるとア
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL の接続先 | `postgresql://sns:sns@localhost:5433/sns_app` |
 | `AWS_REGION` | S3 のリージョン | `ap-northeast-1` |
-| `S3_BUCKET` | ユーザーの画像を保存するバケット | `sns-app-images` |
+| `S3_BUCKET` | ユーザーの画像を保存するバケット | `sns-app-node-images` |
 | `S3_ENDPOINT` | S3 の接続先。LocalStack を使うときだけ設定する | `http://localhost:4566` |
 | `AWS_ACCESS_KEY_ID` | S3 のアクセスキー。LocalStack を使うときだけ設定する | `test` |
 | `AWS_SECRET_ACCESS_KEY` | S3 のシークレットキー。LocalStack を使うときだけ設定する | `test` |
@@ -137,7 +137,7 @@ LocalStack はデータを保存しないので、コンテナを止めるとア
 
 | 変数名 | 説明 | 例 |
 |---|---|---|
-| `REACT_APP_MEDIA_URL` | ユーザーの画像を配信する URL（末尾の `/` は付けない） | `http://localhost:4566/sns-app-images` |
+| `REACT_APP_MEDIA_URL` | ユーザーの画像を配信する URL（末尾の `/` は付けない） | `http://localhost:4566/sns-app-node-images` |
 
 #### DB のスキーマを変えるとき
 
@@ -228,16 +228,16 @@ for BUCKET in "$(terraform output -raw frontend_bucket)" "$(terraform output -ra
 done
 
 # 2. ECR のイメージを消す
-aws ecr batch-delete-image --region ap-northeast-1 --repository-name sns-app-backend \
-  --image-ids "$(aws ecr list-images --region ap-northeast-1 --repository-name sns-app-backend --query 'imageIds' --output json)"
+aws ecr batch-delete-image --region ap-northeast-1 --repository-name sns-app-node-backend \
+  --image-ids "$(aws ecr list-images --region ap-northeast-1 --repository-name sns-app-node-backend --query 'imageIds' --output json)"
 
 # 3. 全部消す（CloudFront と RDS の削除に 15〜20 分ほどかかる）
 terraform destroy
 ```
 
-RDS は、消すときに最後のスナップショット `sns-app-final` を残す（`database.tf` の `final_snapshot_identifier`）。DB のデータはそこから戻せる。スナップショットには保存料がかかる。
+RDS は、消すときに最後のスナップショット `sns-app-node-final` を残す（`database.tf` の `final_snapshot_identifier`）。DB のデータはそこから戻せる。スナップショットには保存料がかかる。
 
-- **スナップショットも消すとき**: `aws rds delete-db-snapshot --region ap-northeast-1 --db-snapshot-identifier sns-app-final`
+- **スナップショットも消すとき**: `aws rds delete-db-snapshot --region ap-northeast-1 --db-snapshot-identifier sns-app-node-final`
 - **もう一度構築して消すとき**: 同じ名前のスナップショットが残っていると、次の `terraform destroy` が失敗する。その前に消すか、別の名前にしておく。
 
 ## ライセンス
