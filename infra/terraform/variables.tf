@@ -1,7 +1,7 @@
 variable "project" {
   description = "リソース名の接頭辞"
   type        = string
-  default     = "sns-app"
+  default     = "sns-app-node"
 }
 
 variable "region" {
