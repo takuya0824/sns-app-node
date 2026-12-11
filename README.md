@@ -254,6 +254,15 @@ npm test
 
 実行のたびに、テスト専用の DB `sns_app_test` を作り直す。開発用の DB `sns_app` のデータは変わらない。
 
+## CI
+
+develop と main への PR のたびに、GitHub Actions が次を実行する。
+
+| ワークフロー | 内容 |
+|---|---|
+| `ci.yml` | バックエンドのテストとフロントエンドのビルド |
+| `branch-policy.yml` | PR の向きとブランチ名の検査 |
+
 ## ライセンス
 
 MIT License。詳細は [LICENSE](./LICENSE) を参照。
