@@ -5,6 +5,8 @@
   "main": "server.js",
   "scripts": {
     "dev": "nodemon server.js",
+    "pretest": "node test/setup.js",
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node db/migrate.js",
     "db:seed": "node db/seed.js"
