@@ -16,7 +16,7 @@ const hashToken = (token) => crypto.createHash("sha256").update(token).digest("h
 const cookieOptions = {
   httpOnly: true,
   sameSite: "lax",
-  // 本番は HTTPS なので Secure を付ける（ローカルの http では付けると Cookie が保存されない）
+  // AWS は HTTPS なので Secure を付ける（ローカルの http では付けると Cookie が保存されない）
   secure: process.env.NODE_ENV === "production",
   path: "/",
 };
@@ -64,7 +64,7 @@ const requireAuth = async (req, res, next) => {
 
 // 他のサイトから、ログイン中のユーザーとして書き込ませない（CSRF 対策）
 // SameSite=Lax に加えて、書き込みのリクエストは Origin が自分のサイトのときだけ通す
-// APP_ORIGIN: 許可する送信元（カンマ区切り）。本番はアプリのドメイン（例: https://sns.example.com）
+// APP_ORIGIN: 許可する送信元（カンマ区切り）。AWS はアプリのドメイン（例: https://sns.example.com）
 // ローカルは CRA の開発サーバーのプロキシが Origin を転送先（http://localhost:5000）に書き換えるので、それも入れる
 if (!process.env.APP_ORIGIN) {
   throw new Error("APP_ORIGIN を backend/.env に設定してください");

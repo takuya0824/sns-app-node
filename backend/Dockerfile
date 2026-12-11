@@ -1,4 +1,4 @@
-# 本番（ECS Fargate）用のイメージ。ビルドは README の「バックエンドのビルド & デプロイ」を参照
+# AWS（ECS Fargate）用のイメージ。ビルドは README の「バックエンドのビルド & デプロイ」を参照
 FROM node:22-slim
 
 WORKDIR /app
