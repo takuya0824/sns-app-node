@@ -1,5 +1,5 @@
 # ローカル開発用の PostgreSQL と S3（LocalStack）
-# 本番は PostgreSQL のマネージドサービスと AWS S3 + CloudFront を使い、アプリのコードは同じ。違いは .env の接続先だけ
+# AWS 環境は RDS for PostgreSQL と S3 + CloudFront を使い、アプリのコードは同じ。違いは .env の接続先だけ
 #   PostgreSQL: postgresql://sns:sns@localhost:5433/sns_app（データは volume に残る。ローカル開発用の値） secret-scan:allow
 #   S3: http://localhost:4566（画像は http://localhost:4566/sns-app-node-images/<キー>）
 # 無料版の LocalStack はデータを保存しないので、止めるとアップロードした画像は消える

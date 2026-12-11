@@ -1,4 +1,4 @@
-# 本番（ECS Fargate）用のイメージ。ビルドは README の「バックエンドのビルド & デプロイ」を参照
+# AWS（ECS Fargate）用のイメージ。ビルドは README の「バックエンドのビルド & デプロイ」を参照
 FROM node:22-slim
 
 WORKDIR /app
@@ -14,7 +14,7 @@ ADD https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs
 RUN chmod 755 /app/certs && chmod 644 /app/certs/rds-global-bundle.pem
 ENV PGSSLROOTCERT=/app/certs/rds-global-bundle.pem
 
-COPY server.js ./
+COPY app.js server.js ./
 COPY db ./db
 COPY lib ./lib
 COPY routes ./routes
