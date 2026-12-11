@@ -260,7 +260,7 @@ develop と main への PR のたびに、GitHub Actions が次を実行する�
 
 | ワークフロー | 内容 |
 |---|---|
-| `ci.yml` | バックエンドのテストとフロントエンドのビルド |
+| `ci.yml` | バックエンドのテストとフロントエンドのビルド（リリース PR（develop → main）では実行しない） |
 | `branch-policy.yml` | PR の向きとブランチ名の検査 |
 
 ## ライセンス
