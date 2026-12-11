@@ -44,13 +44,15 @@ sns-app-node/
 │   │   └── uploadImage.js     # 画像を S3 に直接アップロードする
 │   └── .env.example           # フロントの環境変数サンプル
 ├── backend/                   # Express の API
-│   ├── server.js              # 入口（ルーターとミドルウェアの割り当て）
+│   ├── server.js              # 入口（サーバーの起動）
+│   ├── app.js                 # アプリの組み立て（ルーターとミドルウェアの割り当て）
 │   ├── routes/                # API（auth・users・posts・upload）
 │   ├── db/
 │   │   ├── schema.js          # テーブル定義
 │   │   ├── migrations/        # マイグレーションの SQL
 │   │   └── seed.js            # ローカル用の初期データ
 │   ├── lib/                   # S3・セッション・パスワードのハッシュ化
+│   ├── test/                  # API のテスト
 │   ├── seed/s3/               # 初期データの画像（S3 と同じキーで配置）
 │   ├── drizzle.config.js      # drizzle-kit の設定
 │   ├── Dockerfile             # AWS（ECS）用のイメージ
@@ -239,6 +241,18 @@ RDS は、消すときに最後のスナップショット `sns-app-node-final` 
 
 - **スナップショットも消すとき**: `aws rds delete-db-snapshot --region ap-northeast-1 --db-snapshot-identifier sns-app-node-final`
 - **もう一度構築して消すとき**: 同じ名前のスナップショットが残っていると、次の `terraform destroy` が失敗する。その前に消すか、別の名前にしておく。
+
+## テスト
+
+バックエンドの API のテスト。PostgreSQL を起動して実行する（LocalStack は不要）。
+
+```bash
+docker compose up -d db
+cd backend
+npm test
+```
+
+実行のたびに、テスト専用の DB `sns_app_test` を作り直す。開発用の DB `sns_app` のデータは変わらない。
 
 ## ライセンス
 
