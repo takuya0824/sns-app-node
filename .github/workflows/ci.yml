@@ -1,6 +1,7 @@
 name: CI
 
 # PR のたびに、バックエンドのテストとフロントエンドのビルドを実行する
+# リリース PR（develop → main）は、develop への PR で確認済みなので実行しない
 on:
   pull_request:
     branches: [main, develop]
@@ -10,6 +11,7 @@ permissions:
 
 jobs:
   backend:
+    if: github.head_ref != 'develop'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -25,6 +27,7 @@ jobs:
       - run: npm test
 
   frontend:
+    if: github.head_ref != 'develop'
     runs-on: ubuntu-latest
     defaults:
       run:
