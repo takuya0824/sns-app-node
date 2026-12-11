@@ -22,7 +22,7 @@
 | 画像ストレージ | Amazon S3（ローカルは LocalStack）、署名付き POST でブラウザから直接アップロード | LocalStack 4.14 |
 | ホスティング | CloudFront（画面・API・画像をパスで振り分け）+ S3 | - |
 | コンテナ | ECS Fargate + ALB + ECR | Node.js 22 |
-| データベース（本番） | Amazon RDS for PostgreSQL | 17 |
+| データベース（AWS） | Amazon RDS for PostgreSQL | 17 |
 | IaC | Terraform | Terraform 1.12 / AWS プロバイダー 6.74 |
 | ローカル開発 | Docker Compose（PostgreSQL・LocalStack） | - |
 
@@ -53,10 +53,10 @@ sns-app-node/
 │   ├── lib/                   # S3・セッション・パスワードのハッシュ化
 │   ├── seed/s3/               # 初期データの画像（S3 と同じキーで配置）
 │   ├── drizzle.config.js      # drizzle-kit の設定
-│   ├── Dockerfile             # 本番（ECS）用のイメージ
+│   ├── Dockerfile             # AWS（ECS）用のイメージ
 │   └── .env.example           # バックエンドの環境変数サンプル
 ├── infra/
-│   ├── terraform/             # 本番の AWS 環境（Terraform）
+│   ├── terraform/             # AWS 環境（Terraform）
 │   │   ├── network.tf         # VPC・サブネット・セキュリティグループ
 │   │   ├── backend.tf         # ECR・ALB・ECS・IAM
 │   │   ├── database.tf        # RDS・DB のパスワード（Secrets Manager）
@@ -75,8 +75,8 @@ sns-app-node/
 |---|---|
 | Node.js | 22 以上 |
 | Docker / Docker Compose | Compose v2 |
-| Terraform（本番のデプロイ） | 1.12 以上 |
-| AWS CLI（本番のデプロイ） | v2 |
+| Terraform（AWS へのデプロイ） | 1.12 以上 |
+| AWS CLI（AWS へのデプロイ） | v2 |
 
 ## セットアップ手順
 
@@ -190,7 +190,7 @@ aws ecs update-service --region ap-northeast-1 \
 
 ### 4. フロントエンドのビルド & デプロイ
 
-`REACT_APP_MEDIA_URL` はビルドの時点で埋め込まれるので、本番の値を渡してビルドする。
+`REACT_APP_MEDIA_URL` はビルドの時点で埋め込まれるので、AWS 環境の値を渡してビルドする。
 
 ```bash
 cd frontend
@@ -209,7 +209,7 @@ curl "$(terraform -chdir=infra/terraform output -raw app_url)/health"
 # → "ok"
 ```
 
-`terraform output -raw app_url` の URL をブラウザで開き、新規登録してログインする（本番には初期データを入れない）。
+`terraform output -raw app_url` の URL をブラウザで開き、新規登録してログインする（AWS 環境には初期データを入れない）。
 
 ### 環境の削除
 

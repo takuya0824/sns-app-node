@@ -12,7 +12,7 @@ const app = express();
 const port = 5000;
 
 // ミドルウェア
-// 画像は S3（ローカルは LocalStack、本番は CloudFront 経由）から配信するので、ここでは静的配信しない
+// 画像は S3（ローカルは LocalStack、AWS は CloudFront 経由）から配信するので、ここでは静的配信しない
 app.use(express.json());
 app.use(cookieParser());
 app.use(checkOrigin);
