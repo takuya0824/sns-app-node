@@ -180,6 +180,20 @@ GitHub Actions が AWS にログインするための OIDC プロバイダー（
 
 CD を使うときは、下の 3・4 の手順は main へのマージで自動で実行される（`.github/workflows/deploy.yml`）。手で実行するのは、最初のイメージの push と、CD を使わないときだけ。
 
+#### GitHub の変数
+
+上の手順 4 で、リポジトリの **Settings → Secrets and variables → Actions** の Variables に登録される。どれも秘密情報ではないので、Secrets は使わない。
+
+| 変数名 | 説明 | 例 |
+|---|---|---|
+| `AWS_DEPLOY_ROLE_ARN` | デプロイに使う AWS のロール。未登録だと CD はスキップされる | `arn:aws:iam::<アカウント ID>:role/sns-app-node-deploy` |
+| `ECR_REPOSITORY_URL` | バックエンドのイメージの push 先 | `<アカウント ID>.dkr.ecr.ap-northeast-1.amazonaws.com/sns-app-node-backend` |
+| `ECS_CLUSTER` | 入れ替えるサービスがある ECS のクラスター | `sns-app-node` |
+| `ECS_SERVICE` | 新しいイメージで入れ替える ECS のサービス | `backend` |
+| `FRONTEND_BUCKET` | ビルドしたフロントエンドを置くバケット | `sns-app-node-frontend-<アカウント ID>` |
+| `CLOUDFRONT_DISTRIBUTION_ID` | フロントエンドを入れ替えたあとにキャッシュを消す CloudFront | `E1234567890ABC` |
+| `MEDIA_URL` | フロントエンドのビルドで `REACT_APP_MEDIA_URL` に入れる、ユーザーの画像の配信元 | `https://xxxx.cloudfront.net/media` |
+
 ### 3. バックエンドのビルド & デプロイ
 
 ECS のタスクは x86_64 で動くので、`linux/amd64` でビルドする。タスクは起動のたびに、まだ当てていないマイグレーションを当ててからサーバーを起動する。
@@ -273,7 +287,7 @@ GitHub Actions が次を実行する。
 
 | ワークフロー | いつ | 内容 |
 |---|---|---|
-| `ci.yml` | develop・main への PR | バックエンドのテストとフロントエンドのビルド（リリース PR（develop → main）では実行しない） |
+| `ci.yml` | develop・main への PR（`backend/`・`frontend/`・`docker-compose.yml`・`ci.yml` を変えたときだけ） | バックエンドのテストとフロントエンドのビルド（リリース PR（develop → main）では実行しない） |
 | `branch-policy.yml` | develop・main への PR | PR の向きとブランチ名の検査 |
 | `deploy.yml` | main へのマージ（手動でも実行できる） | AWS へのデプロイ（バックエンドのイメージの push と ECS の入れ替え、フロントの S3 への配置と CloudFront のキャッシュの削除） |
 

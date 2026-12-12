@@ -2,9 +2,15 @@ name: CI
 
 # PR のたびに、バックエンドのテストとフロントエンドのビルドを実行する
 # リリース PR（develop → main）は、develop への PR で確認済みなので実行しない
+# README などコード以外だけを変えた PR では実行しない（paths のどれかに当てはまる変更があるときだけ動く）
 on:
   pull_request:
     branches: [main, develop]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "docker-compose.yml" # バックエンドのテストで DB を起動するのに使う
+      - ".github/workflows/ci.yml" # CI 自体を変えたときに、その PR で動くか確かめる
 
 permissions:
   contents: read
