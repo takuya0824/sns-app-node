@@ -6,6 +6,7 @@ const app = require("../app");
 const { db, pool } = require("../db");
 const { users } = require("../db/schema");
 const { hashPassword } = require("../lib/password");
+const { s3 } = require("../lib/s3");
 
 const PASSWORD = "password123";
 let server;
@@ -16,7 +17,26 @@ before(async () => {
   });
 });
 
-beforeEach(() => db.execute(sql`truncate sessions, likes, follows, posts, users`));
+// S3 の代わり。s3Objects にあるキーを、バケットにある画像として扱う
+// （LocalStack を使わずに、どの画像が消されたかを確かめる）
+const s3Objects = new Set();
+s3.send = async (command) => {
+  const { Prefix, Delete } = command.input;
+  switch (command.constructor.name) {
+    case "ListObjectsV2Command":
+      return { Contents: [...s3Objects].filter((Key) => Key.startsWith(Prefix)).map((Key) => ({ Key })) };
+    case "DeleteObjectsCommand":
+      for (const { Key } of Delete.Objects) s3Objects.delete(Key);
+      return {};
+    default:
+      throw new Error(`テストの S3 で使えないコマンドです: ${command.constructor.name}`);
+  }
+};
+
+beforeEach(async () => {
+  await db.execute(sql`truncate sessions, likes, follows, posts, users`);
+  s3Objects.clear();
+});
 
 after(async () => {
   await new Promise((resolve) => server.close(resolve));
@@ -50,4 +70,4 @@ const createUser = async (name, values = {}) => {
   return { id, cookie, call };
 };
 
-module.exports = { request, createUser, PASSWORD };
+module.exports = { request, createUser, PASSWORD, s3Objects };

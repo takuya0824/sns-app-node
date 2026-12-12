@@ -3,6 +3,7 @@ const { eq, and, sql } = require("drizzle-orm");
 const { db } = require("../db");
 const { users, follows } = require("../db/schema");
 const { publicUserColumns, isUuid, pgCode } = require("../db/queries");
+const { deleteUserImages, deleteAllUserImages } = require("../lib/s3");
 
 // 本人が更新できる項目
 const UPDATABLE_FIELDS = ["name", "desc", "city", "profileImage", "coverImage"];
@@ -19,7 +20,18 @@ router.put("/:id", async (req, res) => {
   );
   if (Object.keys(values).length === 0) return res.status(400).json("更新する項目がありません");
   try {
+    const [before] = await db
+      .select({ profileImage: users.profileImage, coverImage: users.coverImage })
+      .from(users)
+      .where(eq(users.id, req.params.id));
     await db.update(users).set(values).where(eq(users.id, req.params.id));
+    // 画像を変えたら、前の画像を消す
+    if (before) {
+      const replaced = ["profileImage", "coverImage"]
+        .filter((key) => values[key] !== undefined && values[key] !== before[key])
+        .map((key) => before[key]);
+      await deleteUserImages(req.params.id, replaced);
+    }
     return res.status(200).json("ユーザー情報が更新されました");
   } catch (err) {
     if (pgCode(err) === "23505") return res.status(409).json("そのユーザー名はすでに使われています");
@@ -28,12 +40,13 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-// ユーザー情報削除（投稿・フォロー・いいねは外部キーの ON DELETE CASCADE で消える）
+// ユーザー情報削除（投稿・フォロー・いいねは外部キーの ON DELETE CASCADE で消える。S3 の画像も消す）
 router.delete("/:id", async (req, res) => {
   if (!isUuid(req.params.id)) return res.status(404).json("ユーザーが見つかりません");
   if (!canEdit(req.user, req.params.id)) return res.status(403).json("権限がありません");
   try {
     await db.delete(users).where(eq(users.id, req.params.id));
+    await deleteAllUserImages(req.params.id);
     return res.status(200).json("ユーザー情報が削除されました");
   } catch (err) {
     console.log(err);
