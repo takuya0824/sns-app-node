@@ -1,4 +1,4 @@
-import React, { useContext, useRef } from "react";
+import React, { useContext, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { loginCall } from "../../actionCalls";
 import { AuthContext } from "../../state/AuthContext";
@@ -9,12 +9,30 @@ export default function Login() {
   const email = useRef();
   const password = useRef();
   const { dispatch } = useContext(AuthContext);
+  const [isFetching, setIsFetching] = useState(false);
+  const [error, setError] = useState("");
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    loginCall(
-      { email: email.current.value, password: password.current.value },
-      dispatch,
-    );
+    setIsFetching(true);
+    setError("");
+    try {
+      // 成功すると App.js がホームに切り替えるので、この画面は消える
+      await loginCall(
+        { email: email.current.value, password: password.current.value },
+        dispatch,
+      );
+    } catch (err) {
+      // 400・401 はサーバーのメッセージ（入力の不足、メールアドレスかパスワードの間違い）を出す
+      // それ以外（サーバーのエラー、通信の失敗）は、中身を見せずに決まった文言にする
+      const status = err.response?.status;
+      setError(
+        status === 400 || status === 401
+          ? err.response.data
+          : "ログインに失敗しました。時間をおいてもう一度お試しください",
+      );
+      setIsFetching(false);
+    }
   };
 
   return (
@@ -49,10 +67,18 @@ export default function Login() {
             minLength="8"
             ref={password}
           />
-          <button className="loginButton">ログイン</button>
+          {error && (
+            <p className="loginError" role="alert">
+              {error}
+            </p>
+          )}
+          <button className="loginButton" type="submit" disabled={isFetching}>
+            {isFetching ? "ログイン中…" : "ログイン"}
+          </button>
           <span className="loginForgot">パスワードを忘れた方へ</span>
           <button
             className="loginRegisterButton"
+            type="button"
             onClick={() => navigate("/register")}
           >
             アカウント作成
