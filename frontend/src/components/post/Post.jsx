@@ -79,9 +79,6 @@ export default function Post({ post }) {
               {like}人がいいねを押しました
             </span>
           </div>
-          <div className="postBottomRight">
-            <span className="postCommentText">{post.comment}:コメント</span>
-          </div>
         </div>
       </div>
     </div>
