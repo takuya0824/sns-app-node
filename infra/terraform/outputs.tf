@@ -35,3 +35,17 @@ output "ecs_cluster" {
 output "ecs_service" {
   value = aws_ecs_service.backend.name
 }
+
+# GitHub Actions のデプロイ（.github/workflows/deploy.yml）で使う値。GitHub のリポジトリの変数に登録する
+# 登録のしかたは README の「インフラのデプロイ」を参照
+output "github_variables" {
+  value = <<-EOT
+    AWS_DEPLOY_ROLE_ARN=${aws_iam_role.deploy.arn}
+    ECR_REPOSITORY_URL=${aws_ecr_repository.backend.repository_url}
+    ECS_CLUSTER=${aws_ecs_cluster.main.name}
+    ECS_SERVICE=${aws_ecs_service.backend.name}
+    FRONTEND_BUCKET=${aws_s3_bucket.frontend.bucket}
+    CLOUDFRONT_DISTRIBUTION_ID=${aws_cloudfront_distribution.main.id}
+    MEDIA_URL=${local.app_origin}/media
+  EOT
+}
