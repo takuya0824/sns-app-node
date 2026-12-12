@@ -29,7 +29,7 @@ data "aws_iam_policy_document" "deploy_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
+      values   = ["${var.github_oidc_sub_prefix}:ref:refs/heads/main"]
     }
   }
 }
@@ -49,9 +49,11 @@ resource "aws_iam_role_policy" "deploy" {
       },
       {
         # バックエンドのイメージの push
+        # BatchGetImage は、push した目次（イメージとビルドの記録）の中身を Docker が読み返して確かめるため
         Effect = "Allow"
         Action = [
           "ecr:BatchCheckLayerAvailability",
+          "ecr:BatchGetImage",
           "ecr:InitiateLayerUpload",
           "ecr:UploadLayerPart",
           "ecr:CompleteLayerUpload",
