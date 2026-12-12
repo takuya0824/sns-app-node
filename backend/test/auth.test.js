@@ -1,12 +1,15 @@
-const { request, createUser, PASSWORD } = require("./helper");
+const { request, createUser, PASSWORD, cognitoUsers, CONFIRMATION_CODE } = require("./helper");
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
 const { eq } = require("drizzle-orm");
 const { db } = require("../db");
 const { users, sessions } = require("../db/schema");
+const { cognito } = require("../lib/cognito");
 
 const ALICE = { name: "alice", email: "alice@example.com", password: PASSWORD };
 const register = (body) => request("POST", "/auth/register", { body });
+const confirm = (body) => request("POST", "/auth/confirm", { body });
 const login = (body) => request("POST", "/auth/login", { body });
 
 test("GET /health はログインしなくても 200 を返す", async () => {
@@ -15,28 +18,53 @@ test("GET /health はログインしなくても 200 を返す", async () => {
 });
 
 describe("登録", () => {
-  test("登録できて、パスワードはハッシュで保存し、レスポンスには含めない", async () => {
+  test("Cognito に確認前のユーザーを作り、DB のユーザーと Cognito のユーザー ID で結びつける。ログインはしない", async () => {
     const res = await register(ALICE);
     assert.equal(res.status, 200);
-    assert.equal(res.body.name, "alice");
-    assert.equal("passwordHash" in res.body, false);
     assert.equal(res.setCookie, undefined);
 
+    const cognitoUser = cognitoUsers.get(ALICE.email);
+    assert.equal(cognitoUser.confirmed, false);
     const [saved] = await db.select().from(users);
-    assert.match(saved.passwordHash, /^scrypt\$/);
-    assert.equal(saved.passwordHash.includes(PASSWORD), false);
+    assert.equal(saved.name, "alice");
+    assert.equal(saved.cognitoSub, cognitoUser.sub);
   });
 
   test("isAdmin を送っても管理者にはならない", async () => {
-    const res = await register({ ...ALICE, isAdmin: true });
-    assert.equal(res.status, 200);
-    assert.equal(res.body.isAdmin, false);
+    assert.equal((await register({ ...ALICE, isAdmin: true })).status, 200);
+    const [saved] = await db.select().from(users);
+    assert.equal(saved.isAdmin, false);
   });
 
-  test("ユーザー名かメールアドレスが重複すると 409", async () => {
+  test("ユーザー名かメールアドレスが重複すると 409 で、Cognito に余分なユーザーを作らない", async () => {
     await register(ALICE);
     assert.equal((await register({ ...ALICE, email: "other@example.com" })).status, 409);
     assert.equal((await register({ ...ALICE, name: "other" })).status, 409);
+    assert.deepEqual([...cognitoUsers.keys()], [ALICE.email]);
+  });
+
+  test("メールアドレスが Cognito にだけ登録済みでも 409", async () => {
+    cognitoUsers.set(ALICE.email, { sub: randomUUID(), password: PASSWORD, confirmed: true });
+    assert.equal((await register(ALICE)).status, 409);
+    assert.equal((await db.select().from(users)).length, 0);
+  });
+
+  test("DB に作れなかったら、Cognito のユーザーを消す", async () => {
+    // Cognito への登録の間に、同じユーザー名で別の人が登録した場合
+    const send = cognito.send;
+    cognito.send = async (command) => {
+      const result = await send(command);
+      if (command.constructor.name === "SignUpCommand") {
+        await db.insert(users).values({ name: "alice", email: "other@example.com", cognitoSub: randomUUID() });
+      }
+      return result;
+    };
+    try {
+      assert.equal((await register(ALICE)).status, 409);
+    } finally {
+      cognito.send = send;
+    }
+    assert.equal(cognitoUsers.has(ALICE.email), false);
   });
 
   test("長さが範囲の端なら登録できる", async () => {
@@ -58,17 +86,48 @@ describe("登録", () => {
   for (const [name, override] of Object.entries(invalid)) {
     test(`${name}と 400`, async () => {
       assert.equal((await register({ ...ALICE, ...override })).status, 400);
+      assert.equal(cognitoUsers.size, 0);
     });
   }
 });
 
-describe("ログイン", () => {
-  test("成功すると HttpOnly・SameSite=Lax の Cookie を発行し、パスワードのハッシュは返さない", async () => {
+describe("メールアドレスの確認", () => {
+  test("確認するまではログインできず 403、確認するとログインできる", async () => {
     await register(ALICE);
+    assert.equal((await login(ALICE)).status, 403);
+    assert.equal((await confirm({ email: ALICE.email, code: CONFIRMATION_CODE })).status, 200);
+    assert.equal((await login(ALICE)).status, 200);
+  });
+
+  test("確認コードの間違いと、登録していないメールアドレスは、どちらも同じ 400", async () => {
+    await register(ALICE);
+    const wrongCode = await confirm({ email: ALICE.email, code: "000000" });
+    const unknownEmail = await confirm({ email: "unknown@example.com", code: CONFIRMATION_CODE });
+    assert.equal(wrongCode.status, 400);
+    assert.equal(unknownEmail.status, 400);
+    assert.deepEqual(wrongCode.body, unknownEmail.body);
+    assert.equal(cognitoUsers.get(ALICE.email).confirmed, false);
+  });
+
+  test("メールアドレスか確認コードを送らないと 400", async () => {
+    assert.equal((await confirm({ email: ALICE.email })).status, 400);
+    assert.equal((await confirm({ code: CONFIRMATION_CODE })).status, 400);
+  });
+
+  test("確認コードを送り直せる。メールアドレスを送らないと 400", async () => {
+    await register(ALICE);
+    assert.equal((await request("POST", "/auth/resend-code", { body: { email: ALICE.email } })).status, 200);
+    assert.equal((await request("POST", "/auth/resend-code", { body: {} })).status, 400);
+  });
+});
+
+describe("ログイン", () => {
+  test("成功すると HttpOnly・SameSite=Lax の Cookie を発行し、Cognito のユーザー ID は返さない", async () => {
+    const alice = await createUser("alice");
     const res = await login(ALICE);
     assert.equal(res.status, 200);
-    assert.equal(res.body.name, "alice");
-    assert.equal("passwordHash" in res.body, false);
+    assert.equal(res.body.id, alice.id);
+    assert.equal("cognitoSub" in res.body, false);
     assert.match(res.setCookie, /^sid=/);
     assert.match(res.setCookie, /HttpOnly/);
     assert.match(res.setCookie, /SameSite=Lax/);
@@ -82,12 +141,19 @@ describe("ログイン", () => {
   });
 
   test("パスワード違いとメールアドレスなしは、どちらも同じ 401", async () => {
-    await register(ALICE);
+    await createUser("alice");
     const wrongPassword = await login({ ...ALICE, password: "wrong-password" }); // テスト用のダミー secret-scan:allow
     const unknownEmail = await login({ ...ALICE, email: "unknown@example.com" });
     assert.equal(wrongPassword.status, 401);
     assert.equal(unknownEmail.status, 401);
     assert.deepEqual(wrongPassword.body, unknownEmail.body);
+  });
+
+  test("Cognito にはいるが DB にいないユーザーは 500 で、セッションを作らない", async () => {
+    cognitoUsers.set(ALICE.email, { sub: randomUUID(), password: PASSWORD, confirmed: true });
+    const res = await login(ALICE);
+    assert.equal(res.status, 500);
+    assert.equal(res.setCookie, undefined);
   });
 
   test("メールアドレスかパスワードを送らないと 400", async () => {
@@ -102,7 +168,7 @@ describe("セッション", () => {
     const res = await alice.call("GET", "/auth/me");
     assert.equal(res.status, 200);
     assert.equal(res.body.id, alice.id);
-    assert.equal("passwordHash" in res.body, false);
+    assert.equal("cognitoSub" in res.body, false);
   });
 
   test("ログアウトすると、同じ Cookie は使えなくなる", async () => {
@@ -144,14 +210,14 @@ describe("Origin の確認", () => {
   const loginFrom = (origin) => request("POST", "/auth/login", { body: ALICE, origin });
 
   test("ほかのサイトからの書き込みは 403", async () => {
-    await register(ALICE);
+    await createUser("alice");
     const res = await loginFrom("http://evil.test");
     assert.equal(res.status, 403);
     assert.equal(res.setCookie, undefined);
   });
 
   test("自分のサイトからの書き込みと、Origin のない書き込みは通す", async () => {
-    await register(ALICE);
+    await createUser("alice");
     assert.equal((await loginFrom(process.env.APP_ORIGIN)).status, 200);
     assert.equal((await loginFrom(undefined)).status, 200);
   });

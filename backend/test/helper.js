@@ -5,8 +5,9 @@ const { sql } = require("drizzle-orm");
 const app = require("../app");
 const { db, pool } = require("../db");
 const { users } = require("../db/schema");
-const { hashPassword } = require("../lib/password");
+const crypto = require("crypto");
 const { s3 } = require("../lib/s3");
+const { cognito } = require("../lib/cognito");
 
 const PASSWORD = "password123";
 let server;
@@ -33,9 +34,60 @@ s3.send = async (command) => {
   }
 };
 
+// Cognito の代わり。cognitoUsers（メールアドレス → { sub, password, confirmed }）をユーザープールとして扱う
+// 確認コードはいつも CONFIRMATION_CODE
+const CONFIRMATION_CODE = "123456";
+const cognitoUsers = new Map();
+const cognitoError = (name) => Object.assign(new Error(name), { name });
+const findBySub = (sub) => [...cognitoUsers.entries()].find(([, u]) => u.sub === sub);
+cognito.send = async (command) => {
+  const input = command.input;
+  const email = input.Username ?? input.AuthParameters?.USERNAME;
+  const secretHash = input.SecretHash ?? input.AuthParameters?.SECRET_HASH;
+  // クライアントシークレットから作る値を、ユーザーを指定するコマンド（Admin〜 と GetUser 以外）で必ず送っているか
+  if (!["AdminDeleteUserCommand", "GetUserCommand"].includes(command.constructor.name)) {
+    const expected = crypto
+      .createHmac("sha256", process.env.COGNITO_CLIENT_SECRET)
+      .update(email + process.env.COGNITO_CLIENT_ID)
+      .digest("base64");
+    if (secretHash !== expected) throw cognitoError("NotAuthorizedException");
+  }
+  const user = cognitoUsers.get(email);
+  switch (command.constructor.name) {
+    case "SignUpCommand": {
+      if (user) throw cognitoError("UsernameExistsException");
+      const sub = crypto.randomUUID();
+      cognitoUsers.set(email, { sub, password: input.Password, confirmed: false });
+      return { UserSub: sub };
+    }
+    case "ConfirmSignUpCommand":
+      if (!user) throw cognitoError("UserNotFoundException");
+      if (input.ConfirmationCode !== CONFIRMATION_CODE) throw cognitoError("CodeMismatchException");
+      user.confirmed = true;
+      return {};
+    case "ResendConfirmationCodeCommand":
+      return {};
+    case "InitiateAuthCommand":
+      if (!user || user.password !== input.AuthParameters.PASSWORD) throw cognitoError("NotAuthorizedException");
+      if (!user.confirmed) throw cognitoError("UserNotConfirmedException");
+      return { AuthenticationResult: { AccessToken: `token-${user.sub}` } };
+    case "GetUserCommand":
+      return { UserAttributes: [{ Name: "sub", Value: input.AccessToken.replace("token-", "") }] };
+    case "AdminDeleteUserCommand": {
+      const found = findBySub(input.Username);
+      if (!found) throw cognitoError("UserNotFoundException");
+      cognitoUsers.delete(found[0]);
+      return {};
+    }
+    default:
+      throw new Error(`テストの Cognito で使えないコマンドです: ${command.constructor.name}`);
+  }
+};
+
 beforeEach(async () => {
   await db.execute(sql`truncate sessions, likes, follows, posts, users`);
   s3Objects.clear();
+  cognitoUsers.clear();
 });
 
 after(async () => {
@@ -57,12 +109,14 @@ const request = async (method, path, { body, cookie, origin } = {}) => {
   return { status: res.status, body: await res.json(), setCookie: res.headers.getSetCookie()[0] };
 };
 
-// ユーザーを作ってログインし、ID と、そのユーザーとして API を呼ぶ call を返す
+// ユーザーを（Cognito ではメールアドレス確認済みで）作ってログインし、ID と、そのユーザーとして API を呼ぶ call を返す
 const createUser = async (name, values = {}) => {
   const email = `${name}@example.com`;
+  const cognitoSub = crypto.randomUUID();
+  cognitoUsers.set(email, { sub: cognitoSub, password: PASSWORD, confirmed: true });
   const [{ id }] = await db
     .insert(users)
-    .values({ name, email, passwordHash: await hashPassword(PASSWORD), ...values })
+    .values({ name, email, cognitoSub, ...values })
     .returning({ id: users.id });
   const login = await request("POST", "/auth/login", { body: { email, password: PASSWORD } });
   const cookie = login.setCookie.split(";")[0];
@@ -70,4 +124,4 @@ const createUser = async (name, values = {}) => {
   return { id, cookie, call };
 };
 
-module.exports = { request, createUser, PASSWORD, s3Objects };
+module.exports = { request, createUser, PASSWORD, s3Objects, cognitoUsers, CONFIRMATION_CODE };

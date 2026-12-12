@@ -4,6 +4,7 @@ const { db } = require("../db");
 const { users, follows } = require("../db/schema");
 const { publicUserColumns, isUuid, pgCode } = require("../db/queries");
 const { deleteUserImages, deleteAllUserImages } = require("../lib/s3");
+const { deleteCognitoUser } = require("../lib/cognito");
 
 // 本人が更新できる項目
 const UPDATABLE_FIELDS = ["name", "desc", "city", "profileImage", "coverImage"];
@@ -40,11 +41,15 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-// ユーザー情報削除（投稿・フォロー・いいねは外部キーの ON DELETE CASCADE で消える。S3 の画像も消す）
+// ユーザー情報削除（投稿・フォロー・いいねは外部キーの ON DELETE CASCADE で消える。Cognito のユーザーと S3 の画像も消す）
+// Cognito を先に消す。DB の削除で失敗しても、もう一度呼べば続きから消せる（Cognito にいなければ飛ばす）
+// 逆の順だと、Cognito の削除で失敗したときにユーザーが Cognito にだけ残り、同じメールアドレスで登録し直せなくなる
 router.delete("/:id", async (req, res) => {
   if (!isUuid(req.params.id)) return res.status(404).json("ユーザーが見つかりません");
   if (!canEdit(req.user, req.params.id)) return res.status(403).json("権限がありません");
   try {
+    const [user] = await db.select({ cognitoSub: users.cognitoSub }).from(users).where(eq(users.id, req.params.id));
+    if (user) await deleteCognitoUser(user.cognitoSub);
     await db.delete(users).where(eq(users.id, req.params.id));
     await deleteAllUserImages(req.params.id);
     return res.status(200).json("ユーザー情報が削除されました");

@@ -2,7 +2,7 @@ CREATE TABLE "users" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"name" varchar(20) NOT NULL,
 	"email" varchar(50) NOT NULL,
-	"password_hash" text NOT NULL,
+	"cognito_sub" uuid NOT NULL,
 	"profile_image" text DEFAULT '' NOT NULL,
 	"cover_image" text DEFAULT '' NOT NULL,
 	"is_admin" boolean DEFAULT false NOT NULL,
@@ -11,7 +11,8 @@ CREATE TABLE "users" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "users_name_unique" UNIQUE("name"),
-	CONSTRAINT "users_email_unique" UNIQUE("email")
+	CONSTRAINT "users_email_unique" UNIQUE("email"),
+	CONSTRAINT "users_cognito_sub_unique" UNIQUE("cognito_sub")
 );
 --> statement-breakpoint
 CREATE TABLE "posts" (

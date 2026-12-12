@@ -1,16 +1,27 @@
 // ローカル開発用の初期データ（npm run db:seed）
-// 既存のデータを全部消してから入れ直す。接続先が localhost のときだけ動く
+// DB と Cognito のユーザーを全部消してから入れ直す。接続先が localhost の DB と、ローカル用のユーザープールのときだけ動く
+// Cognito の操作には AWS CLI と同じ認証情報（~/.aws/credentials）を使う
 require("dotenv").config({ path: require("path").join(__dirname, "../.env") });
 const { sql } = require("drizzle-orm");
+const {
+  DescribeUserPoolCommand,
+  ListUsersCommand,
+  AdminDeleteUserCommand,
+  AdminCreateUserCommand,
+  AdminSetUserPasswordCommand,
+} = require("@aws-sdk/client-cognito-identity-provider");
 const { db, pool } = require("./index");
 const { users, posts, follows, likes, sessions } = require("./schema");
-const { hashPassword } = require("../lib/password");
+const { cognito } = require("../lib/cognito");
 
 const host = new URL(process.env.DATABASE_URL).hostname;
 if (!["localhost", "127.0.0.1"].includes(host)) {
   console.error(`DATABASE_URL が localhost ではないので中止します（${host}）`);
   process.exit(1);
 }
+
+const UserPoolId = process.env.COGNITO_USER_POOL_ID;
+const PASSWORD = "password123";
 
 // パスワードはすべて password123
 // ID は固定。画像は backend/seed/s3/ に S3 と同じキーで置いてあり、LocalStack が起動時に入れる
@@ -34,18 +45,57 @@ const SEED_FOLLOWS = [[0, 1], [0, 2], [1, 0], [2, 0], [3, 0], [4, 0], [1, 2]];
 // [いいねしたユーザー, 投稿]（添字）
 const SEED_LIKES = [[1, 0], [2, 0], [0, 1], [0, 2], [3, 2], [4, 2], [0, 4]];
 
+// ユーザープールのユーザーを全部消す
+const deleteAllCognitoUsers = async () => {
+  for (;;) {
+    // 消しながら一覧するので、いつも先頭から取る
+    const { Users } = await cognito.send(new ListUsersCommand({ UserPoolId }));
+    if (Users.length === 0) return;
+    for (const { Username } of Users) {
+      await cognito.send(new AdminDeleteUserCommand({ UserPoolId, Username }));
+    }
+  }
+};
+
+// メールアドレス確認済み・パスワード確定のユーザーを作り、Cognito のユーザー ID（sub）を返す
+const createCognitoUser = async (email) => {
+  const { User } = await cognito.send(
+    new AdminCreateUserCommand({
+      UserPoolId,
+      Username: email,
+      UserAttributes: [
+        { Name: "email", Value: email },
+        { Name: "email_verified", Value: "true" },
+      ],
+      MessageAction: "SUPPRESS", // 仮パスワードのメールを送らない
+    }),
+  );
+  await cognito.send(new AdminSetUserPasswordCommand({ UserPoolId, Username: email, Password: PASSWORD, Permanent: true }));
+  return User.Attributes.find((attr) => attr.Name === "sub").Value;
+};
+
 async function main() {
-  const passwordHash = await hashPassword("password123");
+  // AWS 環境のユーザーを消さないように、ローカル用のユーザープール（infra/cognito-local/）だけで動かす
+  const { UserPool } = await cognito.send(new DescribeUserPoolCommand({ UserPoolId }));
+  if (!UserPool.Name.endsWith("-local")) {
+    throw new Error(`ローカル用のユーザープールではないので中止します（${UserPool.Name}）`);
+  }
+
+  await deleteAllCognitoUsers();
+  const seedUsers = [];
+  for (const u of SEED_USERS) {
+    const email = `${u.name.toLowerCase()}@example.com`;
+    seedUsers.push({ ...u, email, cognitoSub: await createCognitoUser(email) });
+  }
+
   await db.transaction(async (tx) => {
     await tx.execute(sql`truncate ${sessions}, ${likes}, ${follows}, ${posts}, ${users}`);
     const insertedUsers = await tx
       .insert(users)
       .values(
-        SEED_USERS.map((u) => ({
+        seedUsers.map((u) => ({
           ...u,
           profileImage: `users/${u.id}/profile/seed.jpeg`,
-          email: `${u.name.toLowerCase()}@example.com`,
-          passwordHash,
           desc: `${u.name} です。よろしくお願いします。`,
         })),
       )
@@ -72,7 +122,7 @@ async function main() {
       SEED_LIKES.map(([u, p]) => ({ userId: userId(u), postId: insertedPosts[p].id })),
     );
   });
-  console.log(`seeded: ${SEED_USERS.length} users, ${SEED_POSTS.length} posts（ログイン: shincode@example.com / password123）`);
+  console.log(`seeded: ${SEED_USERS.length} users, ${SEED_POSTS.length} posts（ログイン: shincode@example.com / ${PASSWORD}）`);
 }
 
 main()

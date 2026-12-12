@@ -38,7 +38,7 @@ const endSession = async (req, res) => {
   res.clearCookie(SESSION_COOKIE, cookieOptions);
 };
 
-// Cookie のトークンから、ログイン中のユーザー（password_hash を除く）を引く。なければ null
+// Cookie のトークンから、ログイン中のユーザー（API で返す列だけ）を引く。なければ null
 const findSessionUser = async (req) => {
   const token = req.cookies?.[SESSION_COOKIE];
   if (!token) return null;

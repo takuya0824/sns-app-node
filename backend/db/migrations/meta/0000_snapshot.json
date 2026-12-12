@@ -1,5 +1,5 @@
 {
-  "id": "64a669d0-66aa-4ef4-b48d-cb986194a9e2",
+  "id": "a6818859-3127-49f4-9d6c-307fac391eff",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -27,9 +27,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "password_hash": {
-          "name": "password_hash",
-          "type": "text",
+        "cognito_sub": {
+          "name": "cognito_sub",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
@@ -97,6 +97,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "email"
+          ]
+        },
+        "users_cognito_sub_unique": {
+          "name": "users_cognito_sub_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "cognito_sub"
           ]
         }
       },

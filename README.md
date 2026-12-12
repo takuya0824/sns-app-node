@@ -4,7 +4,7 @@
 
 ## 主な機能
 
-- メールアドレスとパスワードでのユーザー登録・ログイン（Cookie のセッション）
+- メールアドレスとパスワードでのユーザー登録（確認コードでメールアドレスを確認）・ログイン（Cookie のセッション）
 - テキストと画像（JPEG / PNG、5MB まで）の投稿
 - 投稿へのいいね・いいねの解除
 - ユーザーのフォロー・フォロー解除
@@ -18,7 +18,7 @@
 | フロントエンド | React + react-router-dom（Create React App）、MUI アイコン、styled-components | React 19.2 / react-router-dom 7.16 / react-scripts 5.0 |
 | バックエンド | Node.js / Express | Express 5.2 |
 | データベース | PostgreSQL（Drizzle ORM + pg） | PostgreSQL 17 / drizzle-orm 0.45 |
-| 認証 | Cookie のセッション（DB に保存）、パスワードは scrypt でハッシュ化 | - |
+| 認証 | Amazon Cognito（パスワードの照合・メール確認）+ Cookie のセッション（DB に保存） | - |
 | 画像ストレージ | Amazon S3（ローカルは LocalStack）、署名付き POST でブラウザから直接アップロード | LocalStack 4.14 |
 | ホスティング | CloudFront（画面・API・画像をパスで振り分け）+ S3 | - |
 | コンテナ | ECS Fargate + ALB + ECR | Node.js 22 |
@@ -51,7 +51,7 @@ sns-app-node/
 │   │   ├── schema.js          # テーブル定義
 │   │   ├── migrations/        # マイグレーションの SQL
 │   │   └── seed.js            # ローカル用の初期データ
-│   ├── lib/                   # S3・セッション・パスワードのハッシュ化
+│   ├── lib/                   # S3・Cognito・セッション
 │   ├── test/                  # API のテスト
 │   ├── seed/s3/               # 初期データの画像（S3 と同じキーで配置）
 │   ├── drizzle.config.js      # drizzle-kit の設定
@@ -65,6 +65,7 @@ sns-app-node/
 │   │   ├── storage.tf         # S3（フロント用・ユーザーの画像用）
 │   │   ├── cdn.tf             # CloudFront（パスごとの振り分け）
 │   │   └── functions/         # CloudFront Functions
+│   ├── cognito-local/         # ローカル開発用の Cognito ユーザープール（Terraform）
 │   ├── s3-cors.json           # ローカル（LocalStack）の S3 の CORS 設定
 │   └── localstack/init-s3.sh  # LocalStack の起動時にバケットと初期画像を用意する
 ├── docs/images/               # README の画像（アーキテクチャ構成図）
@@ -77,8 +78,10 @@ sns-app-node/
 |---|---|
 | Node.js | 22 以上 |
 | Docker / Docker Compose | Compose v2 |
-| Terraform（AWS へのデプロイ） | 1.12 以上 |
-| AWS CLI（AWS へのデプロイ） | v2 |
+| Terraform | 1.12 以上 |
+| AWS CLI（認証情報を設定済み） | v2 |
+
+ローカル開発でも、Cognito は本物の AWS のユーザープールを使う（LocalStack の無料版に Cognito がないため）。Terraform と AWS CLI の認証情報が要る。
 
 ## セットアップ手順
 
@@ -90,12 +93,21 @@ PostgreSQL と LocalStack（S3 の代わり）を起動する。LocalStack は�
 docker compose up -d
 ```
 
-バックエンドを用意して起動する。初回はマイグレーションと初期データの投入を行う。
+ローカル開発用の Cognito のユーザープールを作る（初回だけ。月 10,000 人まで無料なので、作ったまま残してよい）。
+
+```bash
+cd infra/cognito-local
+terraform init
+terraform apply
+terraform output -raw backend_env   # COGNITO_ の 3 つを、下の backend/.env に入れる
+```
+
+バックエンドを用意して起動する。初回はマイグレーションと初期データの投入を行う。初期データは、DB と Cognito のユーザーを全部消してから入れ直す。
 
 ```bash
 cd backend
 npm install
-cp .env.example .env
+cp .env.example .env   # COGNITO_ の 3 つを入れる
 npm run db:migrate
 npm run db:seed
 npm run dev
@@ -128,11 +140,12 @@ LocalStack はデータを保存しないので、コンテナを止めるとア
 | 変数名 | 説明 | 例 |
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL の接続先 | `postgresql://sns:sns@localhost:5433/sns_app` |
-| `AWS_REGION` | S3 のリージョン | `ap-northeast-1` |
+| `AWS_REGION` | S3・Cognito のリージョン | `ap-northeast-1` |
 | `S3_BUCKET` | ユーザーの画像を保存するバケット | `sns-app-node-images` |
 | `S3_ENDPOINT` | S3 の接続先。LocalStack を使うときだけ設定する | `http://localhost:4566` |
-| `AWS_ACCESS_KEY_ID` | S3 のアクセスキー。LocalStack を使うときだけ設定する | `test` |
-| `AWS_SECRET_ACCESS_KEY` | S3 のシークレットキー。LocalStack を使うときだけ設定する | `test` |
+| `COGNITO_USER_POOL_ID` | Cognito のユーザープール ID | `terraform output -raw backend_env` の値 |
+| `COGNITO_CLIENT_ID` | Cognito のクライアント ID | 同上 |
+| `COGNITO_CLIENT_SECRET` | Cognito のクライアントシークレット | 同上 |
 | `APP_ORIGIN` | 書き込みのリクエストを許可する送信元（カンマ区切り、CSRF 対策） | `http://localhost:3000,http://localhost:5000` |
 
 フロントエンド（`frontend/.env`）
