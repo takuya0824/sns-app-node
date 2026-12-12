@@ -105,7 +105,7 @@ resource "aws_iam_role_policy" "backend_execution_secrets" {
   })
 }
 
-# アプリが使うロール（署名付き POST の発行に、画像のバケットへの PutObject が要る）
+# アプリが使うロール（画像のバケットへの PutObject・DeleteObject・ListBucket が要る）
 resource "aws_iam_role" "backend_task" {
   name               = "${var.project}-backend-task"
   assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
@@ -116,11 +116,20 @@ resource "aws_iam_role_policy" "backend_task_media" {
   role = aws_iam_role.backend_task.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["s3:PutObject"]
-      Resource = "${aws_s3_bucket.media.arn}/*"
-    }]
+    Statement = [
+      {
+        # PutObject: 署名付き POST の発行。DeleteObject: 投稿・ユーザーの削除や画像の変更で、不要になった画像を消す
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:DeleteObject"]
+        Resource = "${aws_s3_bucket.media.arn}/*"
+      },
+      {
+        # ユーザーの削除で、そのユーザーのフォルダの画像を一覧する
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.media.arn
+      },
+    ]
   })
 }
 

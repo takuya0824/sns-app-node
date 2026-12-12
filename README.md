@@ -168,9 +168,17 @@ terraform apply -target=aws_ecr_repository.backend
 
 # 3. 全体を作る（CloudFront と RDS の作成に 10〜15 分ほどかかる）
 terraform apply
+
+# 4. CD（main へのマージで自動でデプロイする）を使うときは、デプロイに使う値を GitHub の変数に登録する
+terraform output -raw github_variables > /tmp/github-variables.env
+gh variable set -f /tmp/github-variables.env
 ```
 
 state（`terraform.tfstate`）はローカルに置く。DB のパスワードが入るので git に入れない。
+
+GitHub Actions が AWS にログインするための OIDC プロバイダー（`token.actions.githubusercontent.com`）は、AWS アカウントに 1 つしか作れない。ほかのプロジェクトですでに作っていると `terraform apply` が失敗するので、そのときは `deploy.tf` を既存のものを参照する形に変える。
+
+CD を使うときは、下の 3・4 の手順は main へのマージで自動で実行される（`.github/workflows/deploy.yml`）。手で実行するのは、最初のイメージの push と、CD を使わないときだけ。
 
 ### 3. バックエンドのビルド & デプロイ
 
@@ -235,6 +243,11 @@ aws ecr batch-delete-image --region ap-northeast-1 --repository-name sns-app-nod
 
 # 3. 全部消す（CloudFront と RDS の削除に 15〜20 分ほどかかる）
 terraform destroy
+
+# 4. GitHub の変数を消す（消すと CD はスキップされる）
+for NAME in AWS_DEPLOY_ROLE_ARN ECR_REPOSITORY_URL ECS_CLUSTER ECS_SERVICE FRONTEND_BUCKET CLOUDFRONT_DISTRIBUTION_ID MEDIA_URL; do
+  gh variable delete "$NAME"
+done
 ```
 
 RDS は、消すときに最後のスナップショット `sns-app-node-final` を残す（`database.tf` の `final_snapshot_identifier`）。DB のデータはそこから戻せる。スナップショットには保存料がかかる。
@@ -254,14 +267,17 @@ npm test
 
 実行のたびに、テスト専用の DB `sns_app_test` を作り直す。開発用の DB `sns_app` のデータは変わらない。
 
-## CI
+## CI/CD
 
-develop と main への PR のたびに、GitHub Actions が次を実行する。
+GitHub Actions が次を実行する。
 
-| ワークフロー | 内容 |
-|---|---|
-| `ci.yml` | バックエンドのテストとフロントエンドのビルド |
-| `branch-policy.yml` | PR の向きとブランチ名の検査 |
+| ワークフロー | いつ | 内容 |
+|---|---|---|
+| `ci.yml` | develop・main への PR | バックエンドのテストとフロントエンドのビルド（リリース PR（develop → main）では実行しない） |
+| `branch-policy.yml` | develop・main への PR | PR の向きとブランチ名の検査 |
+| `deploy.yml` | main へのマージ（手動でも実行できる） | AWS へのデプロイ（バックエンドのイメージの push と ECS の入れ替え、フロントの S3 への配置と CloudFront のキャッシュの削除） |
+
+`deploy.yml` は、GitHub の変数 `AWS_DEPLOY_ROLE_ARN` などを登録しているとき（AWS 環境があるとき）だけ動き、ないときはスキップする。登録と削除は「インフラのデプロイ」と「環境の削除」の手順にある。AWS へのログインは GitHub の OIDC で、アクセスキーは GitHub に置かない。
 
 ## ライセンス
 

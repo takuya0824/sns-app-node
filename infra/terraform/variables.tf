@@ -45,3 +45,9 @@ variable "db_allocated_storage" {
   type        = number
   default     = 20
 }
+
+variable "github_repository" {
+  description = "デプロイを許す GitHub のリポジトリ（所有者/名前）"
+  type        = string
+  default     = "takuya0824/sns-app-node"
+}

@@ -7,8 +7,6 @@ import AuthReducer from "./AuthReducer";
 const initialState = {
   user: null,
   checked: false,
-  isFetching: false,
-  error: false,
 };
 
 export const AuthContext = createContext(initialState);
@@ -44,8 +42,6 @@ export const AuthContextProvider = ({ children }) => {
       value={{
         user: state.user,
         checked: state.checked,
-        isFetching: state.isFetching,
-        error: state.error,
         dispatch,
       }}
     >

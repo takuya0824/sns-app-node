@@ -3,6 +3,7 @@ const { eq, and } = require("drizzle-orm");
 const { db } = require("../db");
 const { posts, likes } = require("../db/schema");
 const { isUuid, findPosts, timelineWhere, pgCode } = require("../db/queries");
+const { deleteUserImages } = require("../lib/s3");
 
 // 投稿で更新できる項目
 const UPDATABLE_FIELDS = ["desc", "img"];
@@ -34,6 +35,8 @@ router.put("/:id", async (req, res) => {
     );
     if (Object.keys(values).length > 0)
       await db.update(posts).set(values).where(eq(posts.id, post.id));
+    // 画像を差し替えたら、前の画像を消す
+    if (values.img !== undefined && values.img !== post.img) await deleteUserImages(post.userId, [post.img]);
     return res.status(200).json("投稿が更新されました");
   } catch (err) {
     console.log(err);
@@ -41,7 +44,7 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-// 投稿削除（いいねは ON DELETE CASCADE で消える。S3 の画像は消さない）
+// 投稿削除（いいねは ON DELETE CASCADE で消える。S3 の画像も消す）
 router.delete("/:id", async (req, res) => {
   if (!isUuid(req.params.id)) return res.status(404).json("投稿が見つかりません");
   try {
@@ -50,6 +53,7 @@ router.delete("/:id", async (req, res) => {
     if (post.userId !== req.user.id)
       return res.status(403).json("自分以外の投稿を削除することはできません");
     await db.delete(posts).where(eq(posts.id, post.id));
+    await deleteUserImages(post.userId, [post.img]);
     return res.status(200).json("投稿が削除されました");
   } catch (err) {
     console.log(err);
