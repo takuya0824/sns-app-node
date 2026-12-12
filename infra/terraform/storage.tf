@@ -65,6 +65,29 @@ resource "aws_s3_bucket_versioning" "media" {
   }
 }
 
+# 削除・上書きで古い版になった画像は 30 日後に消す（それまでは元に戻せる）
+resource "aws_s3_bucket_lifecycle_configuration" "media" {
+  bucket = aws_s3_bucket.media.id
+
+  rule {
+    id     = "expire-old-versions"
+    status = "Enabled"
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+
+    # 古い版が消えて削除マーカーだけが残ったら、それも消す
+    expiration {
+      expired_object_delete_marker = true
+    }
+  }
+
+  # ライフサイクルの設定はバージョニングを有効にした後に作る
+  depends_on = [aws_s3_bucket_versioning.media]
+}
+
 # ブラウザが署名付き POST で直接アップロードするための CORS（アプリのドメインからだけ）
 resource "aws_s3_bucket_cors_configuration" "media" {
   bucket = aws_s3_bucket.media.id
