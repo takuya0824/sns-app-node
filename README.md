@@ -287,7 +287,7 @@ GitHub Actions が次を実行する。
 
 | ワークフロー | いつ | 内容 |
 |---|---|---|
-| `ci.yml` | develop・main への PR | バックエンドのテストとフロントエンドのビルド（リリース PR（develop → main）では実行しない） |
+| `ci.yml` | develop・main への PR（`backend/`・`frontend/`・`docker-compose.yml`・`ci.yml` を変えたときだけ） | バックエンドのテストとフロントエンドのビルド（リリース PR（develop → main）では実行しない） |
 | `branch-policy.yml` | develop・main への PR | PR の向きとブランチ名の検査 |
 | `deploy.yml` | main へのマージ（手動でも実行できる） | AWS へのデプロイ（バックエンドのイメージの push と ECS の入れ替え、フロントの S3 への配置と CloudFront のキャッシュの削除） |
 
