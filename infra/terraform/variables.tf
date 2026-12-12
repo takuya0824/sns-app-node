@@ -46,8 +46,8 @@ variable "db_allocated_storage" {
   default     = 20
 }
 
-variable "github_repository" {
-  description = "デプロイを許す GitHub のリポジトリ（所有者/名前）"
+variable "github_oidc_sub_prefix" {
+  description = "デプロイを許す GitHub のリポジトリ。GitHub が OIDC の sub に入れる形（所有者とリポジトリの ID 付き）で、gh api repos/<所有者>/<名前>/actions/oidc/customization/sub の sub_claim_prefix"
   type        = string
-  default     = "takuya0824/sns-app-node"
+  default     = "repo:takuya0824@92192252/sns-app-node@1475871680"
 }
