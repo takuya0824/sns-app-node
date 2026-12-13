@@ -30,7 +30,8 @@ export default function Register() {
         password: password.current.value,
       };
       await axios.post("/auth/register", user);
-      navigate("/login");
+      // 確認コードがメールで届くので、確認の画面へ
+      navigate("/confirm", { state: { email: user.email } });
     } catch (err) {
       // 400・409 はサーバーのメッセージ（入力の長さ、ユーザー名かメールアドレスの重複）を出す
       // それ以外（サーバーのエラー、通信の失敗）は、中身を見せずに決まった文言にする

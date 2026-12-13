@@ -1,11 +1,13 @@
 import React, { useContext, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { loginCall } from "../../actionCalls";
 import { AuthContext } from "../../state/AuthContext";
 import "./Login.css";
 
 export default function Login() {
   const navigate = useNavigate();
+  // メールアドレスの確認（Confirm）から来たときのお知らせ
+  const { state } = useLocation();
   const email = useRef();
   const password = useRef();
   const { dispatch } = useContext(AuthContext);
@@ -23,9 +25,14 @@ export default function Login() {
         dispatch,
       );
     } catch (err) {
+      const status = err.response?.status;
+      // 403: パスワードは合っているが、メールアドレスの確認がまだ。確認コードの画面へ
+      if (status === 403) {
+        navigate("/confirm", { state: { email: email.current.value } });
+        return;
+      }
       // 400・401 はサーバーのメッセージ（入力の不足、メールアドレスかパスワードの間違い）を出す
       // それ以外（サーバーのエラー、通信の失敗）は、中身を見せずに決まった文言にする
-      const status = err.response?.status;
       setError(
         status === 400 || status === 401
           ? err.response.data
@@ -67,6 +74,7 @@ export default function Login() {
             minLength="8"
             ref={password}
           />
+          {state?.info && !error && <p className="loginInfo">{state.info}</p>}
           {error && (
             <p className="loginError" role="alert">
               {error}

@@ -152,6 +152,15 @@
   padding: 10px 12px;
 }
 
+.loginInfo {
+  font-size: 13px;
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
 .loginForgot {
   font-size: 13px;
   color: #6366f1;
@@ -180,4 +189,9 @@
 
 .loginRegisterButton:hover {
   background: #ede9fe;
+}
+
+.loginRegisterButton:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
