@@ -162,6 +162,55 @@ describe("ログイン", () => {
   });
 });
 
+describe("パスワードの再設定", () => {
+  const forgot = (body) => request("POST", "/auth/forgot-password", { body });
+  const reset = (body) => request("POST", "/auth/reset-password", { body });
+  const NEW_PASSWORD = `${PASSWORD}-new`;
+
+  test("確認コードで新しいパスワードにすると、古いパスワードではログインできず、新しいパスワードでできる", async () => {
+    await createUser("alice");
+    assert.equal((await forgot({ email: ALICE.email })).status, 200);
+    const res = await reset({ email: ALICE.email, code: CONFIRMATION_CODE, password: NEW_PASSWORD });
+    assert.equal(res.status, 200);
+    assert.equal((await login(ALICE)).status, 401);
+    assert.equal((await login({ email: ALICE.email, password: NEW_PASSWORD })).status, 200);
+  });
+
+  test("再設定すると、そのユーザーのセッションはすべて消え、ほかのユーザーのセッションは残る", async () => {
+    const alice = await createUser("alice");
+    const bob = await createUser("bob");
+    // メールアドレスの大文字・小文字が違っても、同じユーザーとして扱う
+    await reset({ email: "Alice@Example.com", code: CONFIRMATION_CODE, password: NEW_PASSWORD });
+    assert.equal((await alice.call("GET", "/auth/me")).status, 401);
+    assert.equal((await bob.call("GET", "/auth/me")).status, 200);
+  });
+
+  test("登録していないメールアドレスと確認前のユーザーでも、送ったときと同じ 200", async () => {
+    await register(ALICE);
+    const sent = await forgot({ email: ALICE.email });
+    const unknown = await forgot({ email: "nobody@example.com" });
+    assert.deepEqual([sent.status, unknown.status], [200, 200]);
+    assert.equal(sent.body, unknown.body);
+  });
+
+  test("確認コードの間違いと、登録していないメールアドレスは、どちらも同じ 400 で、パスワードは変わらない", async () => {
+    await createUser("alice");
+    const wrong = await reset({ email: ALICE.email, code: "000000", password: NEW_PASSWORD });
+    const unknown = await reset({ email: "nobody@example.com", code: CONFIRMATION_CODE, password: NEW_PASSWORD });
+    assert.deepEqual([wrong.status, unknown.status], [400, 400]);
+    assert.equal(wrong.body, unknown.body);
+    assert.equal((await login(ALICE)).status, 200);
+  });
+
+  test("新しいパスワードが 8 文字未満か、メールアドレス・確認コードを送らないと 400", async () => {
+    await createUser("alice");
+    assert.equal((await reset({ email: ALICE.email, code: CONFIRMATION_CODE, password: "short" })).status, 400);
+    assert.equal((await reset({ email: ALICE.email, password: NEW_PASSWORD })).status, 400);
+    assert.equal((await forgot({})).status, 400);
+    assert.equal((await login(ALICE)).status, 200);
+  });
+});
+
 describe("セッション", () => {
   test("GET /auth/me はログイン中のユーザーを返す", async () => {
     const alice = await createUser("alice");
