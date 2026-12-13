@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Bookmarks from "./pages/bookmarks/Bookmarks";
+import Confirm from "./pages/confirm/Confirm";
 import EditProfile from "./pages/editProfile/EditProfile";
 import Home from "./pages/home/Home";
 import Login from "./pages/login/Login";
@@ -26,6 +27,10 @@ function App() {
         <Route
           path="/login"
           element={loggedInUser ? <Navigate to="/" /> : <Login />}
+        />
+        <Route
+          path="/confirm"
+          element={loggedInUser ? <Navigate to="/" /> : <Confirm />}
         />
         <Route path="/" element={loggedInUser ? <Home /> : <Register />} />
         <Route
