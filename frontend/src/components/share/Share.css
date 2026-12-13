@@ -51,6 +51,40 @@
   color: #9ca3af;
 }
 
+/* 選んだ画像のプレビュー */
+.sharePreview {
+  position: relative;
+  margin-top: 14px;
+}
+
+.sharePreviewImg {
+  width: 100%;
+  max-height: 400px;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+}
+
+.sharePreviewRemove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(17, 24, 39, 0.6);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.sharePreviewRemove:hover {
+  background: rgba(17, 24, 39, 0.8);
+}
+
 /* Divider */
 .shareHr {
   border: none;
