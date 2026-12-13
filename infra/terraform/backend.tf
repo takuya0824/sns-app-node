@@ -81,7 +81,7 @@ data "aws_iam_policy_document" "ecs_tasks_assume" {
   }
 }
 
-# タスクの起動に使うロール（ECR からの取得・ログ・DB パスワードの読み取り）
+# タスクの起動に使うロール（ECR からの取得・ログ・DB パスワードと Cognito のクライアントシークレットの読み取り）
 resource "aws_iam_role" "backend_execution" {
   name               = "${var.project}-backend-execution"
   assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
@@ -93,19 +93,22 @@ resource "aws_iam_role_policy_attachment" "backend_execution" {
 }
 
 resource "aws_iam_role_policy" "backend_execution_secrets" {
-  name = "read-db-password"
+  name = "read-secrets"
   role = aws_iam_role.backend_execution.id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect   = "Allow"
-      Action   = ["secretsmanager:GetSecretValue"]
-      Resource = aws_secretsmanager_secret.db_password.arn
+      Effect = "Allow"
+      Action = ["secretsmanager:GetSecretValue"]
+      Resource = [
+        aws_secretsmanager_secret.db_password.arn,
+        aws_secretsmanager_secret.cognito_client_secret.arn,
+      ]
     }]
   })
 }
 
-# アプリが使うロール（画像のバケットへの PutObject・DeleteObject・ListBucket が要る）
+# アプリが使うロール（画像のバケットへの PutObject・DeleteObject・ListBucket と、Cognito の AdminDeleteUser が要る）
 resource "aws_iam_role" "backend_task" {
   name               = "${var.project}-backend-task"
   assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
@@ -130,6 +133,20 @@ resource "aws_iam_role_policy" "backend_task_media" {
         Resource = aws_s3_bucket.media.arn
       },
     ]
+  })
+}
+
+# ユーザーの削除で Cognito のユーザーを消す（ほかの Cognito の操作はクライアントシークレットで呼ぶので権限は要らない）
+resource "aws_iam_role_policy" "backend_task_cognito" {
+  name = "delete-cognito-user"
+  role = aws_iam_role.backend_task.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["cognito-idp:AdminDeleteUser"]
+      Resource = aws_cognito_user_pool.main.arn
+    }]
   })
 }
 
@@ -168,9 +185,12 @@ resource "aws_ecs_task_definition" "backend" {
       { name = "AWS_REGION", value = var.region },
       { name = "S3_BUCKET", value = aws_s3_bucket.media.bucket },
       { name = "APP_ORIGIN", value = local.app_origin },
+      { name = "COGNITO_USER_POOL_ID", value = aws_cognito_user_pool.main.id },
+      { name = "COGNITO_CLIENT_ID", value = aws_cognito_user_pool_client.backend.id },
     ]
     secrets = [
       { name = "PGPASSWORD", valueFrom = aws_secretsmanager_secret.db_password.arn },
+      { name = "COGNITO_CLIENT_SECRET", valueFrom = aws_secretsmanager_secret.cognito_client_secret.arn },
     ]
 
     logConfiguration = {
