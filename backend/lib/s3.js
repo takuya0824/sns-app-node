@@ -11,11 +11,15 @@ if (!region || !bucket) {
 // LocalStack は http://localhost:4566/<バケット>/<キー> の形（パス形式）で受け付けるため forcePathStyle にする
 const endpoint = process.env.S3_ENDPOINT;
 
-// 認証情報は AWS SDK の標準の探し方に任せる
-// （ローカル: .env の AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY、AWS: IAM ロール）
+// 認証情報は、LocalStack では決まったダミーの値（LocalStack は検査しない）、AWS では SDK の標準の探し方（IAM ロール）
+// （ダミーの値を環境変数 AWS_ACCESS_KEY_ID にすると、本物の AWS を呼ぶ Cognito（lib/cognito.js）まで使ってしまうので、ここでだけ渡す）
 const s3 = new S3Client({
   region,
-  ...(endpoint && { endpoint, forcePathStyle: true }),
+  ...(endpoint && {
+    endpoint,
+    forcePathStyle: true,
+    credentials: { accessKeyId: "test", secretAccessKey: "test" },
+  }),
 });
 
 // ユーザーの画像を置くフォルダ（routes/upload.js のキーの規則と合わせる）

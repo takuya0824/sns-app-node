@@ -24,8 +24,8 @@ const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: varchar("name", { length: 20 }).notNull().unique(),
   email: varchar("email", { length: 50 }).notNull().unique(),
-  // scrypt でハッシュ化したパスワード（lib/password.js）。平文は保存しない
-  passwordHash: text("password_hash").notNull(),
+  // Cognito のユーザー ID（sub）。パスワードはアプリでは持たず、Cognito で照合する（lib/cognito.js）
+  cognitoSub: uuid("cognito_sub").notNull().unique(),
   // 画像は S3 のキー（例: users/<userId>/profile/<uuid>.jpg）。空なら UI の既定の画像
   profileImage: text("profile_image").notNull().default(""),
   coverImage: text("cover_image").notNull().default(""),

@@ -1,4 +1,4 @@
-const { request, createUser } = require("./helper");
+const { request, createUser, cognitoUsers } = require("./helper");
 const { test, describe, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
@@ -28,7 +28,7 @@ describe("取得", () => {
     assert.equal(all.body.length, 2);
     assert.equal(friends.body.length, 1);
     for (const user of [one.body, ...all.body, ...friends.body]) {
-      assert.equal("passwordHash" in user, false);
+      assert.equal("cognitoSub" in user, false);
     }
   });
 
@@ -48,15 +48,15 @@ describe("更新", () => {
     assert.deepEqual({ name, desc, city, profileImage, coverImage }, values);
   });
 
-  test("許可していない項目（isAdmin・email・passwordHash）は無視する", async () => {
+  test("許可していない項目（isAdmin・email・cognitoSub）は無視する", async () => {
     const before = await findUser(alice.id);
-    const body = { city: "東京", isAdmin: true, email: "new@example.com", passwordHash: "x" };
+    const body = { city: "東京", isAdmin: true, email: "new@example.com", cognitoSub: randomUUID() };
     assert.equal((await alice.call("PUT", `/users/${alice.id}`, body)).status, 200);
     const after = await findUser(alice.id);
     assert.equal(after.city, "東京");
     assert.equal(after.isAdmin, false);
     assert.equal(after.email, before.email);
-    assert.equal(after.passwordHash, before.passwordHash);
+    assert.equal(after.cognitoSub, before.cognitoSub);
   });
 
   test("更新できる項目が 1 つもないと 400", async () => {
@@ -96,17 +96,26 @@ describe("削除", () => {
     assert.deepEqual((await db.select().from(sessions)).map((s) => s.userId), [bob.id]);
     assert.equal((await db.select().from(follows)).length, 0);
     assert.equal((await db.select().from(likes)).length, 0);
+    assert.deepEqual([...cognitoUsers.keys()], ["bob@example.com"]);
+  });
+
+  test("Cognito にすでにいなくても、DB のユーザーは消せる（途中で失敗した削除のやり直し）", async () => {
+    cognitoUsers.delete("alice@example.com");
+    assert.equal((await alice.call("DELETE", `/users/${alice.id}`)).status, 200);
+    assert.equal(await findUser(alice.id), undefined);
   });
 
   test("ほかのユーザーは削除できない", async () => {
     assert.equal((await alice.call("DELETE", `/users/${bob.id}`)).status, 403);
     assert.ok(await findUser(bob.id));
+    assert.ok(cognitoUsers.has("bob@example.com"));
   });
 
   test("管理者はほかのユーザーを削除できる", async () => {
     const admin = await createUser("admin", { isAdmin: true });
     assert.equal((await admin.call("DELETE", `/users/${bob.id}`)).status, 200);
     assert.equal(await findUser(bob.id), undefined);
+    assert.equal(cognitoUsers.has("bob@example.com"), false);
   });
 });
 

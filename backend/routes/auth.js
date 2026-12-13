@@ -1,12 +1,16 @@
 const router = require("express").Router();
-const { eq } = require("drizzle-orm");
+const { eq, or } = require("drizzle-orm");
 const { db } = require("../db");
 const { users } = require("../db/schema");
 const { publicUserColumns, pgCode } = require("../db/queries");
-const { hashPassword, verifyPassword } = require("../lib/password");
+const { signUp, confirmSignUp, resendConfirmationCode, authenticate, deleteCognitoUser } = require("../lib/cognito");
 const { startSession, endSession, findSessionUser } = require("../lib/session");
 
-// 入力の長さの検証（DB の列の長さと合わせる）
+const DUPLICATE = "そのユーザー名かメールアドレスはすでに使われています";
+const INVALID_CODE = "確認コードが正しくないか、期限が切れています";
+const TOO_MANY = "試行回数が多すぎます。時間をおいてもう一度お試しください";
+
+// 入力の長さの検証（DB の列の長さと合わせる。パスワードの長さは Cognito のルール（8 文字以上）と合わせる）
 const validateRegister = ({ name, email, password }) => {
   if (typeof name !== "string" || name.length < 3 || name.length > 20)
     return "ユーザー名は 3〜20 文字で入力してください";
@@ -17,40 +21,94 @@ const validateRegister = ({ name, email, password }) => {
   return null;
 };
 
-// ユーザー登録（ログインはしない。フロントは登録後にログイン画面へ移る）
+// ユーザー登録。Cognito に登録し（確認コードがメールで届く）、DB にユーザーを作る。ログインはしない
+// DB に作れなかったら Cognito のユーザーを消して、片方にだけユーザーがいる状態を残さない
 router.post("/register", async (req, res) => {
   const { name, email, password } = req.body;
   const error = validateRegister({ name, email, password });
   if (error) return res.status(400).json(error);
   try {
-    const [user] = await db
-      .insert(users)
-      .values({ name, email, passwordHash: await hashPassword(password) })
-      .returning(publicUserColumns);
-    return res.status(200).json(user);
+    // Cognito に登録する前に、DB で重複を確かめる（Cognito に余分なユーザーを作らないため）
+    const [taken] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(or(eq(users.name, name), eq(users.email, email)));
+    if (taken) return res.status(409).json(DUPLICATE);
+
+    const cognitoSub = await signUp(email, password);
+    try {
+      await db.insert(users).values({ name, email, cognitoSub });
+    } catch (err) {
+      await deleteCognitoUser(cognitoSub);
+      throw err;
+    }
+    return res.status(200).json("確認コードをメールで送りました");
   } catch (err) {
-    if (pgCode(err) === "23505")
-      return res.status(409).json("そのユーザー名かメールアドレスはすでに使われています");
+    // 同時に同じ名前で登録された（DB）、メールアドレスが Cognito に登録済み
+    if (pgCode(err) === "23505" || err.name === "UsernameExistsException")
+      return res.status(409).json(DUPLICATE);
+    // Cognito のパスワードのルールなど（長さは上で確かめているので、ふつうは起きない）
+    if (err.name === "InvalidPasswordException" || err.name === "InvalidParameterException")
+      return res.status(400).json("メールアドレスかパスワードの形式が正しくありません");
     console.log(err);
     return res.status(500).json("登録に失敗しました");
   }
 });
 
-// ログイン。成功したらセッションの Cookie を発行し、ユーザー（パスワードを除く）を返す
+// メールアドレスの確認（登録時にメールで届いた確認コード）
+router.post("/confirm", async (req, res) => {
+  const { email, code } = req.body;
+  if (typeof email !== "string" || !email || typeof code !== "string" || !code)
+    return res.status(400).json("メールアドレスと確認コードを入力してください");
+  try {
+    await confirmSignUp(email, code);
+    return res.status(200).json("メールアドレスを確認しました");
+  } catch (err) {
+    // ユーザーがいない場合も、コードの間違いと区別しない（登録済みのメールアドレスを探られないようにする）
+    if (["CodeMismatchException", "ExpiredCodeException", "UserNotFoundException", "NotAuthorizedException"].includes(err.name))
+      return res.status(400).json(INVALID_CODE);
+    if (err.name === "LimitExceededException" || err.name === "TooManyFailedAttemptsException")
+      return res.status(429).json(TOO_MANY);
+    console.log(err);
+    return res.status(500).json("確認に失敗しました");
+  }
+});
+
+// 確認コードの再送
+router.post("/resend-code", async (req, res) => {
+  const { email } = req.body;
+  if (typeof email !== "string" || !email) return res.status(400).json("メールアドレスを入力してください");
+  try {
+    await resendConfirmationCode(email);
+    return res.status(200).json("確認コードを送り直しました");
+  } catch (err) {
+    if (err.name === "LimitExceededException") return res.status(429).json(TOO_MANY);
+    console.log(err);
+    return res.status(500).json("確認コードの再送に失敗しました");
+  }
+});
+
+// ログイン。Cognito でパスワードを照合し、成功したらセッションの Cookie を発行してユーザーを返す
 router.post("/login", async (req, res) => {
   const { email, password } = req.body;
   if (typeof email !== "string" || typeof password !== "string")
     return res.status(400).json("メールアドレスとパスワードを入力してください");
   try {
-    const [user] = await db.select().from(users).where(eq(users.email, email));
-    // ユーザーがいない場合とパスワードが違う場合を区別しない（登録済みのメールアドレスを探られないようにする）
-    if (!user || !(await verifyPassword(password, user.passwordHash)))
-      return res.status(401).json("メールアドレスかパスワードが間違っています");
+    const cognitoSub = await authenticate(email, password);
+    const [user] = await db.select(publicUserColumns).from(users).where(eq(users.cognitoSub, cognitoSub));
+    // Cognito にはいるが DB にいない（登録の途中で失敗した、など）
+    if (!user) throw new Error(`Cognito のユーザー ${cognitoSub} が DB にいません`);
 
     await startSession(res, user.id);
-    const { passwordHash, ...other } = user;
-    return res.status(200).json(other);
+    return res.status(200).json(user);
   } catch (err) {
+    // ユーザーがいない場合とパスワードが違う場合を区別しない（登録済みのメールアドレスを探られないようにする）
+    if (err.name === "NotAuthorizedException" || err.name === "UserNotFoundException")
+      return res.status(401).json("メールアドレスかパスワードが間違っています");
+    // パスワードは合っているが、メールアドレスの確認がまだ
+    if (err.name === "UserNotConfirmedException")
+      return res.status(403).json("メールアドレスの確認がまだです。メールで届いた確認コードを入力してください");
+    if (err.name === "TooManyRequestsException") return res.status(429).json(TOO_MANY);
     console.log(err);
     return res.status(500).json("ログインに失敗しました");
   }

@@ -3,8 +3,8 @@ const { sql, getTableColumns, eq, desc, inArray, or } = require("drizzle-orm");
 const { db } = require("./index");
 const { users, posts, follows, likes } = require("./schema");
 
-// API で返すユーザーの列（passwordHash と updatedAt は返さない）
-const { passwordHash, updatedAt, ...publicUserColumns } = getTableColumns(users);
+// API で返すユーザーの列（cognitoSub と updatedAt は返さない）
+const { cognitoSub, updatedAt, ...publicUserColumns } = getTableColumns(users);
 
 // UUID として正しいか（不正な ID を DB に渡すと 500 になるので、先に 404 / 400 にする）
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
