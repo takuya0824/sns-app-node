@@ -22,11 +22,12 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Terraform（state には DB のパスワードが入るので入れない。.terraform.lock.hcl は入れる）
-infra/terraform/.terraform/
+# Terraform（state には DB のパスワードや Cognito のクライアントシークレットが入るので入れない。.terraform.lock.hcl は入れる）
+.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfplan
 crash.log
 
 # 手元だけのメモ（構成図の定義など）
