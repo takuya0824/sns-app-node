@@ -1,6 +1,6 @@
-import { Analytics, Face, Gif, Image } from "@mui/icons-material";
+import { Close, Image } from "@mui/icons-material";
 import axios from "axios";
-import React, { useContext, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { AuthContext } from "../../state/AuthContext";
 import { uploadImage } from "../../uploadImage";
 import "./Share.css";
@@ -9,7 +9,23 @@ import { profileImageUrl } from "../../imageUrl";
 export default function Share() {
   const { user: loggedInUser } = useContext(AuthContext);
   const desc = useRef();
+  const fileInput = useRef();
   const [file, setFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+
+  // 選んだ画像をプレビューする。ブラウザの中だけの URL を作り、画像を変えたり画面を離れたりしたら解放する
+  useEffect(() => {
+    if (!file) return setPreviewUrl("");
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  // 選んだ画像を取り消す（同じファイルを選び直せるように、ファイルの欄も空にする）
+  const removeFile = () => {
+    setFile(null);
+    fileInput.current.value = "";
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -52,6 +68,14 @@ export default function Share() {
             ref={desc}
           />
         </div>
+        {previewUrl && (
+          <div className="sharePreview">
+            <img src={previewUrl} alt="選んだ画像" className="sharePreviewImg" />
+            <button type="button" className="sharePreviewRemove" aria-label="画像を取り消す" onClick={removeFile}>
+              <Close fontSize="small" />
+            </button>
+          </div>
+        )}
         <hr className="shareHr" />
         <form className="sharebuttons" onSubmit={handleSubmit}>
           <div className="shareOptions">
@@ -63,21 +87,10 @@ export default function Share() {
                 id="file"
                 accept=".png,.jpg,.jpeg"
                 style={{ display: "none" }}
-                onChange={(e) => setFile(e.target.files[0])}
+                ref={fileInput}
+                onChange={(e) => setFile(e.target.files[0] ?? null)}
               />
             </label>
-            <div className="shareOption">
-              <Gif className="shareIcon" htmlColor="hotpink" />
-              <span className="shareOptionText">GIF</span>
-            </div>
-            <div className="shareOption">
-              <Face className="shareIcon" htmlColor="green" />
-              <span className="shareOptionText">気持ち</span>
-            </div>
-            <div className="shareOption">
-              <Analytics className="shareIcon" htmlColor="red" />
-              <span className="shareOptionText">投票</span>
-            </div>
           </div>
           <button className="shareButton" type="submit">
             投稿
