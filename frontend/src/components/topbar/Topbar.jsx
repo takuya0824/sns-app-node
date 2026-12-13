@@ -53,13 +53,11 @@ export default function Topbar() {
         <div className="topbarIconItem">
           <Link to="/messages">
             <Chat className="topbarIcon" />
-            <span className="topbarIconBadge">1</span>
           </Link>
         </div>
         <div className="topbarIconItem">
           <Link to="/notifications">
             <Notifications className="topbarIcon" />
-            <span className="topbarIconBadge">2</span>
           </Link>
         </div>
         <div className="topbarAvatarWrapper">
