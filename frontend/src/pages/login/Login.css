@@ -163,6 +163,7 @@
 
 .loginForgot {
   font-size: 13px;
+  text-decoration: none;
   color: #6366f1;
   text-align: center;
   cursor: pointer;

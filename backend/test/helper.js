@@ -35,7 +35,7 @@ s3.send = async (command) => {
 };
 
 // Cognito の代わり。cognitoUsers（メールアドレス → { sub, password, confirmed }）をユーザープールとして扱う
-// 確認コードはいつも CONFIRMATION_CODE
+// 確認コードはいつも CONFIRMATION_CODE。本物と同じく、メールアドレスの大文字・小文字は区別しない（キーは小文字）
 const CONFIRMATION_CODE = "123456";
 const cognitoUsers = new Map();
 const cognitoError = (name) => Object.assign(new Error(name), { name });
@@ -52,12 +52,12 @@ cognito.send = async (command) => {
       .digest("base64");
     if (secretHash !== expected) throw cognitoError("NotAuthorizedException");
   }
-  const user = cognitoUsers.get(email);
+  const user = cognitoUsers.get(email?.toLowerCase());
   switch (command.constructor.name) {
     case "SignUpCommand": {
       if (user) throw cognitoError("UsernameExistsException");
       const sub = crypto.randomUUID();
-      cognitoUsers.set(email, { sub, password: input.Password, confirmed: false });
+      cognitoUsers.set(email.toLowerCase(), { sub, password: input.Password, confirmed: false });
       return { UserSub: sub };
     }
     case "ConfirmSignUpCommand":
@@ -66,6 +66,15 @@ cognito.send = async (command) => {
       user.confirmed = true;
       return {};
     case "ResendConfirmationCodeCommand":
+      return {};
+    case "ForgotPasswordCommand":
+      if (!user) throw cognitoError("UserNotFoundException");
+      if (!user.confirmed) throw cognitoError("InvalidParameterException");
+      return {};
+    case "ConfirmForgotPasswordCommand":
+      if (!user) throw cognitoError("UserNotFoundException");
+      if (input.ConfirmationCode !== CONFIRMATION_CODE) throw cognitoError("CodeMismatchException");
+      user.password = input.Password;
       return {};
     case "InitiateAuthCommand":
       if (!user || user.password !== input.AuthParameters.PASSWORD) throw cognitoError("NotAuthorizedException");

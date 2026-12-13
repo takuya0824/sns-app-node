@@ -9,6 +9,7 @@ import Messages from "./pages/messages/Messages";
 import Notifications from "./pages/notifications/Notifications";
 import Profile from "./pages/profile/Profile";
 import Register from "./pages/register/Register";
+import ResetPassword from "./pages/resetPassword/ResetPassword";
 import Search from "./pages/search/Search";
 import Settings from "./pages/settings/Settings";
 import { AuthContext } from "./state/AuthContext";
@@ -31,6 +32,10 @@ function App() {
         <Route
           path="/confirm"
           element={loggedInUser ? <Navigate to="/" /> : <Confirm />}
+        />
+        <Route
+          path="/reset-password"
+          element={loggedInUser ? <Navigate to="/" /> : <ResetPassword />}
         />
         <Route path="/" element={loggedInUser ? <Home /> : <Register />} />
         <Route

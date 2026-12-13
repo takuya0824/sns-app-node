@@ -1,12 +1,12 @@
 import React, { useContext, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { loginCall } from "../../actionCalls";
 import { AuthContext } from "../../state/AuthContext";
 import "./Login.css";
 
 export default function Login() {
   const navigate = useNavigate();
-  // メールアドレスの確認（Confirm）から来たときのお知らせ
+  // メールアドレスの確認（Confirm）・パスワードの再設定（ResetPassword）から来たときのお知らせ
   const { state } = useLocation();
   const email = useRef();
   const password = useRef();
@@ -83,7 +83,9 @@ export default function Login() {
           <button className="loginButton" type="submit" disabled={isFetching}>
             {isFetching ? "ログイン中…" : "ログイン"}
           </button>
-          <span className="loginForgot">パスワードを忘れた方へ</span>
+          <Link className="loginForgot" to="/reset-password">
+            パスワードを忘れた方へ
+          </Link>
           <button
             className="loginRegisterButton"
             type="button"

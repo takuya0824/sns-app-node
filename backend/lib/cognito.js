@@ -6,6 +6,8 @@ const {
   SignUpCommand,
   ConfirmSignUpCommand,
   ResendConfirmationCodeCommand,
+  ForgotPasswordCommand,
+  ConfirmForgotPasswordCommand,
   InitiateAuthCommand,
   GetUserCommand,
   AdminDeleteUserCommand,
@@ -59,6 +61,28 @@ const resendConfirmationCode = (email) =>
     }),
   );
 
+// パスワードの再設定の確認コードをメールで送る
+const forgotPassword = (email) =>
+  cognito.send(
+    new ForgotPasswordCommand({
+      ClientId: COGNITO_CLIENT_ID,
+      SecretHash: secretHash(email),
+      Username: email,
+    }),
+  );
+
+// 確認コードで、パスワードを新しいものにする
+const confirmForgotPassword = (email, code, password) =>
+  cognito.send(
+    new ConfirmForgotPasswordCommand({
+      ClientId: COGNITO_CLIENT_ID,
+      SecretHash: secretHash(email),
+      Username: email,
+      ConfirmationCode: code,
+      Password: password,
+    }),
+  );
+
 // メールアドレスとパスワードを照合し、Cognito のユーザー ID（sub）を返す
 // sub はアクセストークンで Cognito に問い合わせて取る（Cognito がトークンを確かめるので、アプリで JWT を検証しなくてよい）
 // トークンはここで使うだけで、保存しない
@@ -84,4 +108,13 @@ const deleteCognitoUser = async (sub) => {
   }
 };
 
-module.exports = { cognito, signUp, confirmSignUp, resendConfirmationCode, authenticate, deleteCognitoUser };
+module.exports = {
+  cognito,
+  signUp,
+  confirmSignUp,
+  resendConfirmationCode,
+  forgotPassword,
+  confirmForgotPassword,
+  authenticate,
+  deleteCognitoUser,
+};

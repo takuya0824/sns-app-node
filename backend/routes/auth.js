@@ -1,14 +1,24 @@
 const router = require("express").Router();
-const { eq, or } = require("drizzle-orm");
+const { eq, or, sql, inArray } = require("drizzle-orm");
 const { db } = require("../db");
-const { users } = require("../db/schema");
+const { users, sessions } = require("../db/schema");
 const { publicUserColumns, pgCode } = require("../db/queries");
-const { signUp, confirmSignUp, resendConfirmationCode, authenticate, deleteCognitoUser } = require("../lib/cognito");
+const {
+  signUp,
+  confirmSignUp,
+  resendConfirmationCode,
+  forgotPassword,
+  confirmForgotPassword,
+  authenticate,
+  deleteCognitoUser,
+} = require("../lib/cognito");
 const { startSession, endSession, findSessionUser } = require("../lib/session");
 
 const DUPLICATE = "そのユーザー名かメールアドレスはすでに使われています";
 const INVALID_CODE = "確認コードが正しくないか、期限が切れています";
 const TOO_MANY = "試行回数が多すぎます。時間をおいてもう一度お試しください";
+const PASSWORD_LENGTH = "パスワードは 8〜72 文字で入力してください";
+const validPassword = (password) => typeof password === "string" && password.length >= 8 && password.length <= 72;
 
 // 入力の長さの検証（DB の列の長さと合わせる。パスワードの長さは Cognito のルール（8 文字以上）と合わせる）
 const validateRegister = ({ name, email, password }) => {
@@ -16,8 +26,7 @@ const validateRegister = ({ name, email, password }) => {
     return "ユーザー名は 3〜20 文字で入力してください";
   if (typeof email !== "string" || !email || email.length > 50)
     return "メールアドレスは 50 文字以内で入力してください";
-  if (typeof password !== "string" || password.length < 8 || password.length > 72)
-    return "パスワードは 8〜72 文字で入力してください";
+  if (!validPassword(password)) return PASSWORD_LENGTH;
   return null;
 };
 
@@ -85,6 +94,54 @@ router.post("/resend-code", async (req, res) => {
     if (err.name === "LimitExceededException") return res.status(429).json(TOO_MANY);
     console.log(err);
     return res.status(500).json("確認コードの再送に失敗しました");
+  }
+});
+
+// パスワードの再設定。確認コードをメールで送る
+// 登録していないメールアドレスでも同じ 200 を返す（登録済みのメールアドレスを探られないようにする）
+router.post("/forgot-password", async (req, res) => {
+  const { email } = req.body;
+  if (typeof email !== "string" || !email) return res.status(400).json("メールアドレスを入力してください");
+  try {
+    await forgotPassword(email);
+  } catch (err) {
+    if (err.name === "LimitExceededException") return res.status(429).json(TOO_MANY);
+    // ユーザーがいない、メールアドレスの確認がまだ（確認済みのメールアドレスにしか送れない）は、送ったことにする
+    if (err.name !== "UserNotFoundException" && err.name !== "InvalidParameterException") {
+      console.log(err);
+      return res.status(500).json("確認コードの送信に失敗しました");
+    }
+  }
+  return res.status(200).json("登録されているメールアドレスなら、確認コードを送りました");
+});
+
+// パスワードの再設定。確認コードと新しいパスワードを受け取る
+// パスワードが漏れていた場合に備えて、そのユーザーのセッションをすべて消す（ほかの端末もログアウトさせる）
+router.post("/reset-password", async (req, res) => {
+  const { email, code, password } = req.body;
+  if (typeof email !== "string" || !email || typeof code !== "string" || !code)
+    return res.status(400).json("メールアドレスと確認コードを入力してください");
+  if (!validPassword(password)) return res.status(400).json(PASSWORD_LENGTH);
+  try {
+    await confirmForgotPassword(email, code, password);
+    // Cognito はメールアドレスの大文字・小文字を区別しないので、DB でも区別せずに探す
+    await db
+      .delete(sessions)
+      .where(
+        inArray(
+          sessions.userId,
+          db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = lower(${email})`),
+        ),
+      );
+    return res.status(200).json("パスワードを再設定しました");
+  } catch (err) {
+    if (["CodeMismatchException", "ExpiredCodeException", "UserNotFoundException", "NotAuthorizedException"].includes(err.name))
+      return res.status(400).json(INVALID_CODE);
+    if (err.name === "InvalidPasswordException") return res.status(400).json(PASSWORD_LENGTH);
+    if (err.name === "LimitExceededException" || err.name === "TooManyFailedAttemptsException")
+      return res.status(429).json(TOO_MANY);
+    console.log(err);
+    return res.status(500).json("パスワードの再設定に失敗しました");
   }
 });
 

@@ -5,6 +5,7 @@
 ## 主な機能
 
 - メールアドレスとパスワードでのユーザー登録（確認コードでメールアドレスを確認）・ログイン（Cookie のセッション）
+- パスワードの再設定（メールで届く確認コードで新しいパスワードにする。ほかの端末のログインも解除）
 - テキストと画像（JPEG / PNG、5MB まで）の投稿
 - 投稿へのいいね・いいねの解除
 - ユーザーのフォロー・フォロー解除
@@ -18,7 +19,7 @@
 | フロントエンド | React + react-router-dom（Create React App）、MUI アイコン、styled-components | React 19.2 / react-router-dom 7.16 / react-scripts 5.0 |
 | バックエンド | Node.js / Express | Express 5.2 |
 | データベース | PostgreSQL（Drizzle ORM + pg） | PostgreSQL 17 / drizzle-orm 0.45 |
-| 認証 | Amazon Cognito（パスワードの照合・メール確認）+ Cookie のセッション（DB に保存） | - |
+| 認証 | Amazon Cognito（パスワードの照合・メール確認・パスワードの再設定）+ Cookie のセッション（DB に保存） | - |
 | 画像ストレージ | Amazon S3（ローカルは LocalStack）、署名付き POST でブラウザから直接アップロード | LocalStack 4.14 |
 | ホスティング | CloudFront（画面・API・画像をパスで振り分け）+ S3 | - |
 | コンテナ | ECS Fargate + ALB + ECR | Node.js 22 |
