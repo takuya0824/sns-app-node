@@ -62,6 +62,7 @@ sns-app-node/
 │   │   ├── network.tf         # VPC・サブネット・セキュリティグループ
 │   │   ├── backend.tf         # ECR・ALB・ECS・IAM
 │   │   ├── database.tf        # RDS・DB のパスワード（Secrets Manager）
+│   │   ├── auth.tf            # Cognito のユーザープール・クライアントシークレット（Secrets Manager）
 │   │   ├── storage.tf         # S3（フロント用・ユーザーの画像用）
 │   │   ├── cdn.tf             # CloudFront（パスごとの振り分け）
 │   │   └── functions/         # CloudFront Functions
@@ -281,6 +282,8 @@ RDS は、消すときに最後のスナップショット `sns-app-node-final` 
 
 - **スナップショットも消すとき**: `aws rds delete-db-snapshot --region ap-northeast-1 --db-snapshot-identifier sns-app-node-final`
 - **もう一度構築して消すとき**: 同じ名前のスナップショットが残っていると、次の `terraform destroy` が失敗する。その前に消すか、別の名前にしておく。
+
+Cognito のユーザープールはスナップショットを残さず、ユーザーごと消える。スナップショットから DB を戻しても、そのユーザーはログインできない（登録し直すと、メールアドレスが DB にあるので 409 になる）。
 
 ## テスト
 
