@@ -184,9 +184,11 @@ terraform apply -target=aws_ecr_repository.backend
 # 3. 全体を作る（CloudFront と RDS の作成に 10〜15 分ほどかかる）
 terraform apply
 
-# 4. CD（main へのマージで自動でデプロイする）を使うときは、デプロイに使う値を GitHub の変数に登録する
+# 4. CD（main へのマージで自動でデプロイする）を使うときは、デプロイに使う値を GitHub の変数に、
+#    アカウント ID を GitHub の Secret に登録する
 terraform output -raw github_variables > /tmp/github-variables.env
 gh variable set -f /tmp/github-variables.env
+terraform output -raw aws_account_id | gh secret set AWS_ACCOUNT_ID
 ```
 
 state（`terraform.tfstate`）はローカルに置く。DB のパスワードが入るので git に入れない。
@@ -195,9 +197,11 @@ GitHub Actions が AWS にログインするための OIDC プロバイダー（
 
 CD を使うときは、下の 3・4 の手順は main へのマージで自動で実行される（`.github/workflows/deploy.yml`）。手で実行するのは、最初のイメージの push と、CD を使わないときだけ。
 
-#### GitHub の変数
+#### GitHub の変数と Secret
 
-上の手順 4 で、リポジトリの **Settings → Secrets and variables → Actions** の Variables に登録される。どれも秘密情報ではないので、Secrets は使わない。
+上の手順 4 で、リポジトリの **Settings → Secrets and variables → Actions** に登録される。
+
+Variables には次の値が入る。どれも秘密情報ではないが、いくつかは AWS のアカウント ID を含む。
 
 | 変数名 | 説明 | 例 |
 |---|---|---|
@@ -208,6 +212,8 @@ CD を使うときは、下の 3・4 の手順は main へのマージで自動�
 | `FRONTEND_BUCKET` | ビルドしたフロントエンドを置くバケット | `sns-app-node-frontend-<アカウント ID>` |
 | `CLOUDFRONT_DISTRIBUTION_ID` | フロントエンドを入れ替えたあとにキャッシュを消す CloudFront | `E1234567890ABC` |
 | `MEDIA_URL` | フロントエンドのビルドで `REACT_APP_MEDIA_URL` に入れる、ユーザーの画像の配信元 | `https://xxxx.cloudfront.net/media` |
+
+Secrets には `AWS_ACCOUNT_ID`（AWS のアカウント ID）だけが入る。リポジトリは公開していて Actions のログは誰でも読めるが、Variables の値はログで伏せられない。Secret に登録した値は、ログのどこに出ても `***` に置き換わるので、Variables に含まれるアカウント ID もこれで伏せる。未登録のまま Variables だけがあると、`deploy.yml` は最初のステップで止まる。
 
 ### 3. バックエンドのビルド & デプロイ
 
@@ -273,10 +279,11 @@ aws ecr batch-delete-image --region ap-northeast-1 --repository-name sns-app-nod
 # 3. 全部消す（CloudFront と RDS の削除に 15〜20 分ほどかかる）
 terraform destroy
 
-# 4. GitHub の変数を消す（消すと CD はスキップされる）
+# 4. GitHub の変数と Secret を消す（変数を消すと CD はスキップされる）
 for NAME in AWS_DEPLOY_ROLE_ARN ECR_REPOSITORY_URL ECS_CLUSTER ECS_SERVICE FRONTEND_BUCKET CLOUDFRONT_DISTRIBUTION_ID MEDIA_URL; do
   gh variable delete "$NAME"
 done
+gh secret delete AWS_ACCOUNT_ID
 ```
 
 RDS は、消すときに最後のスナップショット `sns-app-node-final` を残す（`database.tf` の `final_snapshot_identifier`）。DB のデータはそこから戻せる。スナップショットには保存料がかかる。

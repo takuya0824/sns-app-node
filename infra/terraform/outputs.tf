@@ -49,3 +49,8 @@ output "github_variables" {
     MEDIA_URL=${local.app_origin}/media
   EOT
 }
+
+# GitHub の Secret（AWS_ACCOUNT_ID）に登録する値。デプロイのログでアカウント ID を伏せるために使う
+output "aws_account_id" {
+  value = data.aws_caller_identity.current.account_id
+}
