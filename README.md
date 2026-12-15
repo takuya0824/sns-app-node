@@ -12,6 +12,16 @@
 - 自分とフォロー中のユーザーの投稿を新しい順に並べたタイムライン
 - プロフィール（ユーザー名・自己紹介・出身・プロフィール画像・カバー画像）の編集
 
+## スクリーンショット
+
+ホーム（自分とフォロー中のユーザーの投稿を新しい順に表示し、ここから投稿できる）
+
+![ホーム](./docs/images/screenshot-home.png)
+
+プロフィール（カバー画像・自己紹介・出身・フォロー中のユーザーと、そのユーザーの投稿を表示）
+
+![プロフィール](./docs/images/screenshot-profile.png)
+
 ## 技術スタック
 
 | レイヤー | 技術 | バージョン |
@@ -70,7 +80,7 @@ sns-app-node/
 │   ├── cognito-local/         # ローカル開発用の Cognito ユーザープール（Terraform）
 │   ├── s3-cors.json           # ローカル（LocalStack）の S3 の CORS 設定
 │   └── localstack/init-s3.sh  # LocalStack の起動時にバケットと初期画像を用意する
-├── docs/images/               # README の画像（アーキテクチャ構成図）
+├── docs/images/               # README の画像（スクリーンショット・アーキテクチャ構成図）
 └── docker-compose.yml         # ローカル開発用の PostgreSQL と LocalStack
 ```
 
@@ -124,7 +134,7 @@ cp .env.example .env
 npm start
 ```
 
-http://localhost:3000 を開き、初期データのユーザー（`shincode@example.com` / `password123`）でログインする。
+http://localhost:3000 を開き、初期データのユーザー（`yamaki@example.com` / `password123`）でログインする。
 
 | サービス | URL |
 |---|---|
