@@ -27,23 +27,21 @@ const PASSWORD = "password123";
 // ID は固定。画像は backend/seed/s3/ に S3 と同じキーで置いてあり、LocalStack が起動時に入れる
 // （LocalStack を再起動して画像が入り直しても、DB のキーと食い違わないようにするため）
 const SEED_USERS = [
-  { id: "a461adca-3dac-4a5e-99a3-75d603810f04", name: "ShinCode", city: "東京" },
   { id: "d8c644da-f942-485e-a0cd-b9ca2a1a4cc7", name: "Yamaki", city: "大阪" },
   { id: "f64784d2-243d-4362-83d5-181c61d6e982", name: "Koga", city: "福岡" },
   { id: "bf880348-b2be-4a9a-a8ec-63d07acd7a9f", name: "Matukubo", city: "札幌" },
   { id: "a0826085-b39e-4563-80fc-af563ca253ab", name: "Kikukawa", city: "名古屋" },
 ];
 const SEED_POSTS = [
-  { author: 0, desc: "コツコツの積み重ねが大事。", minutesAgo: 5 },
-  { author: 1, desc: "MERNスタックが楽しすぎる", minutesAgo: 2 },
-  { author: 2, desc: "ShinCodeさんの解説が分かりやすい。", minutesAgo: 10 },
-  { author: 3, desc: null, minutesAgo: 1 },
-  { author: 4, desc: "定期的に散歩した方が生産性が上がる。", minutesAgo: 1 },
+  { author: 0, desc: "今日のお昼はサラダにした。", minutesAgo: 1 },
+  { author: 1, desc: "公園の大きな木の下でひと休み。", minutesAgo: 10 },
+  { author: 2, desc: null, minutesAgo: 5 },
+  { author: 3, desc: "定期的に散歩した方が生産性が上がる。", minutesAgo: 3 },
 ];
 // [フォローする側, される側]（SEED_USERS の添字）
-const SEED_FOLLOWS = [[0, 1], [0, 2], [1, 0], [2, 0], [3, 0], [4, 0], [1, 2]];
+const SEED_FOLLOWS = [[0, 1], [0, 2], [1, 0], [2, 0], [3, 0], [3, 1]];
 // [いいねしたユーザー, 投稿]（添字）
-const SEED_LIKES = [[1, 0], [2, 0], [0, 1], [0, 2], [3, 2], [4, 2], [0, 4]];
+const SEED_LIKES = [[1, 0], [2, 0], [3, 0], [0, 1], [2, 1], [0, 3]];
 
 // ユーザープールのユーザーを全部消す
 const deleteAllCognitoUsers = async () => {
@@ -122,7 +120,7 @@ async function main() {
       SEED_LIKES.map(([u, p]) => ({ userId: userId(u), postId: insertedPosts[p].id })),
     );
   });
-  console.log(`seeded: ${SEED_USERS.length} users, ${SEED_POSTS.length} posts（ログイン: shincode@example.com / ${PASSWORD}）`);
+  console.log(`seeded: ${SEED_USERS.length} users, ${SEED_POSTS.length} posts（ログイン: yamaki@example.com / ${PASSWORD}）`);
 }
 
 main()
