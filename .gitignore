@@ -5,6 +5,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 
 # build output
 frontend/build/
