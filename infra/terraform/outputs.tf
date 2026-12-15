@@ -36,7 +36,7 @@ output "ecs_service" {
   value = aws_ecs_service.backend.name
 }
 
-# GitHub Actions のデプロイ（.github/workflows/deploy.yml）で使う値。GitHub のリポジトリの変数に登録する
+# GitHub Actions のデプロイ（.github/workflows/deploy-backend.yml・deploy-frontend.yml）で使う値。GitHub のリポジトリの変数に登録する
 # 登録のしかたは README の「インフラのデプロイ」を参照
 output "github_variables" {
   value = <<-EOT

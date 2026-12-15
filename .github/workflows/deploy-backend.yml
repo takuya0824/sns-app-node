@@ -1,0 +1,105 @@
+name: Deploy backend
+
+# PR では backend/ を変えたときだけテストする（テストで DB を起動する docker-compose.yml の変更も含む）。
+# リリース PR（develop → main）は develop への PR で確認済みなので実行しない。
+# main への push ではテストのあとにデプロイする。Actions の画面から手動でも実行できる
+# AWS 環境があるとき（GitHub の変数 AWS_DEPLOY_ROLE_ARN などを登録しているとき）だけデプロイし、ないときはスキップする
+# 手順は README の「バックエンドのビルド & デプロイ」と同じ
+#
+# セキュリティ
+# - イメージのビルド（docker build）は AWS にログインする前に済ませる。
+#   依存パッケージのインストール時に動くスクリプトから、AWS の認証情報を読めないようにするため
+# - アクションはタグではなくコミットのハッシュで指定する。タグは付け替えられるので、
+#   アクションの作者のアカウントが乗っ取られても、別のコードが動かないようにするため（更新するときはハッシュを書き換える）
+# - AWS のアカウント ID をログに出さない。リポジトリは公開していて、ログは誰でも読めるため。
+#   ID は GitHub の変数（ロールの ARN・ECR の URL）に含まれ、変数はログで伏せられない。
+#   ID を Secret（AWS_ACCOUNT_ID）にも登録して参照すると、ログのどこに出ても *** に置き換わる
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "backend/**"
+      - "docker-compose.yml"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.head_ref != 'develop'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: PostgreSQL を起動
+        run: docker compose up -d --wait db
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    needs: test
+    # PR（ref が refs/pull/...）と main 以外での手動実行ではデプロイしない
+    if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # GitHub の OIDC で AWS のロールを使うため
+    # 起動のたびにマイグレーションを当てるので、デプロイを同時に動かさない
+    concurrency:
+      group: deploy-backend
+      cancel-in-progress: false
+    env:
+      AWS_REGION: ap-northeast-1
+      AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }} # ログで伏せるために参照する（値は使わない）
+    steps:
+      # 各ステップのログの最初には、そのステップの環境変数が出る。
+      # アカウント ID を含む変数（ECR_REPOSITORY_URL など）は、ここより後のステップにだけ渡す
+      - name: Secret の AWS_ACCOUNT_ID が登録されているか確かめる
+        run: |
+          if [ -z "$AWS_ACCOUNT_ID" ]; then
+            echo "::error::Secret の AWS_ACCOUNT_ID が未登録です。ログにアカウント ID が出るので、登録してから実行してください（README の「インフラのデプロイ」）"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # --- ビルド（AWS にはまだログインしない） ---
+
+      - name: バックエンドのイメージをビルド
+        env:
+          ECR_REPOSITORY_URL: ${{ vars.ECR_REPOSITORY_URL }}
+        run: docker build --platform linux/amd64 -t "${ECR_REPOSITORY_URL}:latest" backend
+
+      # --- デプロイ（ここから AWS の認証情報を使う） ---
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: バックエンドのイメージを ECR に push
+        env:
+          ECR_REPOSITORY_URL: ${{ vars.ECR_REPOSITORY_URL }}
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR_REPOSITORY_URL%%/*}"
+          docker push "${ECR_REPOSITORY_URL}:latest"
+
+      - name: ECS のタスクを入れ替え、終わるまで待つ
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+          ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+        run: |
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --force-new-deployment > /dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"

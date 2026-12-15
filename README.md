@@ -205,7 +205,7 @@ state（`terraform.tfstate`）はローカルに置く。DB のパスワード�
 
 GitHub Actions が AWS にログインするための OIDC プロバイダー（`token.actions.githubusercontent.com`）は、AWS アカウントに 1 つしか作れない。ほかのプロジェクトですでに作っていると `terraform apply` が失敗するので、そのときは `deploy.tf` を既存のものを参照する形に変える。
 
-CD を使うときは、下の 3・4 の手順は main へのマージで自動で実行される（`.github/workflows/deploy.yml`）。手で実行するのは、最初のイメージの push と、CD を使わないときだけ。
+CD を使うときは、下の 3・4 の手順は main へのマージで自動で実行される（`.github/workflows/deploy-backend.yml`・`deploy-frontend.yml`）。手で実行するのは、最初のイメージの push と、CD を使わないときだけ。
 
 #### GitHub の変数と Secret
 
@@ -223,7 +223,7 @@ Variables には次の値が入る。どれも秘密情報ではないが、い�
 | `CLOUDFRONT_DISTRIBUTION_ID` | フロントエンドを入れ替えたあとにキャッシュを消す CloudFront | `E1234567890ABC` |
 | `MEDIA_URL` | フロントエンドのビルドで `REACT_APP_MEDIA_URL` に入れる、ユーザーの画像の配信元 | `https://xxxx.cloudfront.net/media` |
 
-Secrets には `AWS_ACCOUNT_ID`（AWS のアカウント ID）だけが入る。リポジトリは公開していて Actions のログは誰でも読めるが、Variables の値はログで伏せられない。Secret に登録した値は、ログのどこに出ても `***` に置き換わるので、Variables に含まれるアカウント ID もこれで伏せる。未登録のまま Variables だけがあると、`deploy.yml` は最初のステップで止まる。
+Secrets には `AWS_ACCOUNT_ID`（AWS のアカウント ID）だけが入る。リポジトリは公開していて Actions のログは誰でも読めるが、Variables の値はログで伏せられない。Secret に登録した値は、ログのどこに出ても `***` に置き換わるので、Variables に含まれるアカウント ID もこれで伏せる。未登録のまま Variables だけがあると、デプロイは最初のステップで止まる。
 
 ### 3. バックエンドのビルド & デプロイ
 
@@ -321,11 +321,13 @@ GitHub Actions が次を実行する。
 
 | ワークフロー | いつ | 内容 |
 |---|---|---|
-| `ci.yml` | develop・main への PR（`backend/`・`frontend/`・`docker-compose.yml`・`ci.yml` を変えたときだけ） | バックエンドのテストとフロントエンドのビルド（リリース PR（develop → main）では実行しない） |
+| `deploy-backend.yml` | develop・main への PR と main へのマージ（`backend/`・`deploy-backend.yml` を変えたときだけ。PR では `docker-compose.yml` も）。手動でも実行できる | PR ではバックエンドのテスト。main ではテストのあと、イメージの push と ECS の入れ替え |
+| `deploy-frontend.yml` | develop・main への PR と main へのマージ（`frontend/`・`deploy-frontend.yml` を変えたときだけ）。手動でも実行できる | PR ではフロントエンドのビルド。main ではビルドのあと、S3 への配置と CloudFront のキャッシュの削除 |
 | `branch-policy.yml` | develop・main への PR | PR の向きとブランチ名の検査 |
-| `deploy.yml` | main へのマージ（手動でも実行できる） | AWS へのデプロイ（バックエンドのイメージの push と ECS の入れ替え、フロントの S3 への配置と CloudFront のキャッシュの削除） |
 
-`deploy.yml` は、GitHub の変数 `AWS_DEPLOY_ROLE_ARN` などを登録しているとき（AWS 環境があるとき）だけ動き、ないときはスキップする。登録と削除は「インフラのデプロイ」と「環境の削除」の手順にある。AWS へのログインは GitHub の OIDC で、アクセスキーは GitHub に置かない。
+リリース PR（develop → main）では、テストとビルドは実行しない（develop への PR で確認済み）。テストとビルドは必須チェックにしておらず、成功を確かめてからマージする。
+
+デプロイは、GitHub の変数 `AWS_DEPLOY_ROLE_ARN` などを登録しているとき（AWS 環境があるとき）だけ動き、ないときはスキップする。登録と削除は「インフラのデプロイ」と「環境の削除」の手順にある。AWS へのログインは GitHub の OIDC で、アクセスキーは GitHub に置かない。
 
 ## ライセンス
 

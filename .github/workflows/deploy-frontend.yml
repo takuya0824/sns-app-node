@@ -1,41 +1,63 @@
-name: Deploy
+name: Deploy frontend
 
-# main へのマージ（リリース）で AWS にデプロイする。Actions の画面から手動でも実行できる
-# AWS 環境があるとき（GitHub の変数 AWS_DEPLOY_ROLE_ARN などを登録しているとき）だけ動き、ないときはスキップする
-# 手順は README の「バックエンドのビルド & デプロイ」「フロントエンドのビルド & デプロイ」と同じ
+# PR では frontend/ を変えたときだけビルドする。リリース PR（develop → main）は develop への PR で確認済みなので実行しない。
+# main への push ではビルドのあとにデプロイする。Actions の画面から手動でも実行できる
+# AWS 環境があるとき（GitHub の変数 AWS_DEPLOY_ROLE_ARN などを登録しているとき）だけデプロイし、ないときはスキップする
+# 手順は README の「フロントエンドのビルド & デプロイ」と同じ
 #
 # セキュリティ
-# - ビルド（npm ci・docker build）は AWS にログインする前に済ませる。
+# - ビルド（npm ci・npm run build）は AWS にログインする前に済ませる。
 #   依存パッケージのインストール時に動くスクリプトから、AWS の認証情報を読めないようにするため
 # - アクションはタグではなくコミットのハッシュで指定する。タグは付け替えられるので、
 #   アクションの作者のアカウントが乗っ取られても、別のコードが動かないようにするため（更新するときはハッシュを書き換える）
 # - AWS のアカウント ID をログに出さない。リポジトリは公開していて、ログは誰でも読めるため。
-#   ID は GitHub の変数（ロールの ARN・ECR の URL・バケット名）に含まれ、変数はログで伏せられない。
+#   ID は GitHub の変数（ロールの ARN・バケット名）に含まれ、変数はログで伏せられない。
 #   ID を Secret（AWS_ACCOUNT_ID）にも登録して参照すると、ログのどこに出ても *** に置き換わる
 on:
   push:
     branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/deploy-frontend.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/deploy-frontend.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write # GitHub の OIDC で AWS のロールを使うため
-
-# 起動のたびにマイグレーションを当てるので、デプロイを同時に動かさない
-concurrency:
-  group: deploy
-  cancel-in-progress: false
 
 jobs:
-  deploy:
-    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+  build:
+    if: github.head_ref != 'develop'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+
+  deploy:
+    needs: build
+    # PR（ref が refs/pull/...）と main 以外での手動実行ではデプロイしない
+    if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # GitHub の OIDC で AWS のロールを使うため
     env:
       AWS_REGION: ap-northeast-1
       AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }} # ログで伏せるために参照する（値は使わない）
     steps:
       # 各ステップのログの最初には、そのステップの環境変数が出る。
-      # アカウント ID を含む変数（ECR_REPOSITORY_URL など）は、ここより後のステップにだけ渡す
+      # アカウント ID を含む変数（FRONTEND_BUCKET など）は、ここより後のステップにだけ渡す
       - name: Secret の AWS_ACCOUNT_ID が登録されているか確かめる
         run: |
           if [ -z "$AWS_ACCOUNT_ID" ]; then
@@ -59,32 +81,12 @@ jobs:
           npm ci
           npm run build
 
-      - name: バックエンドのイメージをビルド
-        env:
-          ECR_REPOSITORY_URL: ${{ vars.ECR_REPOSITORY_URL }}
-        run: docker build --platform linux/amd64 -t "${ECR_REPOSITORY_URL}:latest" backend
-
       # --- デプロイ（ここから AWS の認証情報を使う） ---
 
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-
-      - name: バックエンドのイメージを ECR に push
-        env:
-          ECR_REPOSITORY_URL: ${{ vars.ECR_REPOSITORY_URL }}
-        run: |
-          aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR_REPOSITORY_URL%%/*}"
-          docker push "${ECR_REPOSITORY_URL}:latest"
-
-      - name: ECS のタスクを入れ替え、終わるまで待つ
-        env:
-          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
-          ECS_SERVICE: ${{ vars.ECS_SERVICE }}
-        run: |
-          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --force-new-deployment > /dev/null
-          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
 
       - name: フロントエンドを S3 に置き、CloudFront のキャッシュを消す
         env:

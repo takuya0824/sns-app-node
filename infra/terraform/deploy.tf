@@ -1,4 +1,4 @@
-# GitHub Actions（.github/workflows/deploy.yml）からデプロイするためのロール
+# GitHub Actions（.github/workflows/deploy-backend.yml・deploy-frontend.yml）からデプロイするためのロール
 # アクセスキーは使わず、GitHub の OIDC で一時的な認証情報をもらう。main ブランチのワークフローからだけ使える
 
 resource "aws_iam_openid_connect_provider" "github" {
